@@ -1,6 +1,7 @@
 package com.girocerto.overlay
 
 import com.girocerto.domain.model.RideAnalysis
+import com.girocerto.domain.model.RideOffer
 
 /** Session-only observations, not a promise that the platform still offers the trip. */
 internal class RecentOffers(private val defaultLifetimeMs: Long = 15_000L) {
@@ -8,20 +9,15 @@ internal class RecentOffers(private val defaultLifetimeMs: Long = 15_000L) {
         fun remainingFraction(now: Long) = (1f - (now - firstSeen).toFloat() / lifetimeMs).coerceIn(0f, 1f)
     }
     private val entries = linkedMapOf<String, Entry>()
-    private data class Observation(val offer: com.girocerto.domain.model.RideOffer, val time: Long)
-    // Repeated observations cannot resurrect an expired offer. After two minutes
-    // without observations, an identical fare/route can legitimately be a new trip.
+    private data class Observation(val offer: RideOffer, val time: Long)
+    // Keys are "appName:fare:distanceKm" to uniquely identify offers
     private val lastSeen = mutableMapOf<String, Observation>()
 
     fun add(analysis: RideAnalysis, now: Long, lifetimeMs: Long = defaultLifetimeMs): Boolean {
         lastSeen.entries.removeAll { now - it.value.time >= 120_000L }
         val offer = analysis.offer
-        val key = when {
-            offer.appName.contains("uber", true) -> "uber"
-            offer.appName.contains("99") || offer.appName.contains("didi", true) -> "99"
-            offer.appName.contains("ifood", true) -> "ifood"
-            else -> offer.appName.lowercase()
-        }
+        // Build a unique key combining app name, fare, and distance for proper deduplication
+        val key = "${offer.appName}:${offer.fare}:${offer.distanceKm}"
         val previous = lastSeen.put(key, Observation(offer, now))
         if (previous?.offer == offer) return false
         entries.remove(key)

@@ -1,6 +1,7 @@
 package com.girocerto.overlay
 
 import android.app.Service
+import android.content.SharedPreferences
 import android.util.Log
 import android.content.Intent
 import android.graphics.Color
@@ -55,6 +56,7 @@ class RideOverlayService : Service() {
     private var trashTarget: FrameLayout? = null
     private var trashHovered = false
     private var params: WindowManager.LayoutParams? = null
+    private val sharedPrefs: SharedPreferences = getSharedPreferences("girocerto_overlay", MODE_PRIVATE)
 
     // Posição na tela (persistida durante a sessão)
     private var posX: Int = 30
@@ -138,6 +140,13 @@ class RideOverlayService : Service() {
                     addedMinutes = intent.getIntExtra("added_minutes", 0)
                 )
                 val settings = GiroCertoApp.instance.settingsRepository.settings.value
+                val offerKey = "${appName}:${fare}:${distance}"
+                // Check if this offer was previously rejected - if so, don't show it again
+                if (isOfferRejected(offerKey)) {
+                    Log.i("GiroOverlay", "Offer already rejected: $offerKey, switching to bubble mode")
+                    showBubbleMode()
+                    return@when START_NOT_STICKY
+                }
                 currentAnalysis = analyzeRideOffer(offer, settings).let { analysis ->
                     if (reason.isBlank()) analysis else analysis.copy(decisionReason = reason)
                 }
@@ -861,6 +870,26 @@ class RideOverlayService : Service() {
             }
         }
         card.addView(acceptBtn, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(10) })
+        // Botão Recusar: salva a rejeição e evita que esta oferta reapareça
+        val rejectBtn = Button(this).apply {
+            text = "RECUSAR"
+            textSize = 12f
+            paint.isFakeBoldText = true
+            setTextColor(Color.parseColor("#EF4444"))
+            setPadding(dpToPx(12), dpToPx(4), dpToPx(12), dpToPx(4))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#26111C"))
+                cornerRadius = dpToPx(20).toFloat()
+                setStroke(dpToPx(1), Color.parseColor("#EF4444"))
+            }
+            elevation = dpToPx(2).toFloat()
+            setOnClickListener {
+                val offerKey = "${offer.appName}:${offer.fare}:${offer.distanceKm}"
+                markOfferRejected(offerKey)
+                switchToBubble()
+            }
+        }
+        card.addView(rejectBtn, LinearLayout.LayoutParams(-1, dpToPx(36)).apply { topMargin = dpToPx(8) })
         card.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             tag = "offerLifetime"; max = 1000; progress = 1000
             progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#B9FC01"))
@@ -946,6 +975,14 @@ class RideOverlayService : Service() {
 
     private fun switchToBubble() {
         showBubbleMode()
+    }
+
+    private fun markOfferRejected(key: String) {
+        sharedPrefs.edit().putBoolean(key, true).apply()
+    }
+
+    private fun isOfferRejected(key: String): Boolean {
+        return sharedPrefs.getBoolean(key, false)
     }
 
     private fun attachDragListener(view: View) {
