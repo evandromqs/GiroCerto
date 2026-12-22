@@ -222,7 +222,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -238,7 +238,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                     Icon(
                         painter = painterResource(R.drawable.ic_diary),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
@@ -392,7 +392,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                     Icon(
                         painter = painterResource(if (step == TOTAL_STEPS - 1) R.drawable.ic_check else R.drawable.ic_chevron_right),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
@@ -406,7 +406,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                     Icon(
                         painter = painterResource(R.drawable.ic_chevron_left),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.width(6.dp))
@@ -422,7 +422,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                     Icon(
                         painter = painterResource(R.drawable.ic_close),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.width(6.dp))
@@ -490,7 +490,6 @@ private fun ProfileProjection(p: ElectricProfile) {
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Column(

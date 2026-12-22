@@ -79,7 +79,7 @@ fun DiaryDateHeader(date: LocalDate, onOpenCalendar: () -> Unit) {
                 Icon(
                     painter = painterResource(R.drawable.ic_calendar),
                     contentDescription = "Abrir calendário",
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -355,7 +355,7 @@ fun DiaryCalendarDialog(
                     Icon(
                         painter = painterResource(R.drawable.ic_calendar),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.width(8.dp))

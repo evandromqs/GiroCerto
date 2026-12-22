@@ -57,8 +57,8 @@ import android.content.Intent
 import android.net.Uri
 import com.girocerto.app.GiroCertoApp
 import com.girocerto.app.theme.AppSpacing
-import com.girocerto.app.theme.StatusGreenSolid
-import com.girocerto.app.theme.StatusRedSolid
+import com.girocerto.app.theme.GreenPositive
+import com.girocerto.app.theme.RedAlert
 import com.girocerto.domain.model.RideAnalysis
 import com.girocerto.ui.components.AppText
 import com.girocerto.ui.components.ConfirmationDialog
@@ -127,7 +127,7 @@ fun HistoryScreen(
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_refresh),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     AppText("Tentar recuperar histórico")
@@ -161,7 +161,7 @@ fun HistoryScreen(
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trash),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.error
                     )
                     Spacer(Modifier.width(6.dp))
@@ -340,7 +340,7 @@ private fun HistoryItemCard(
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_share),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     AppText("Escolher aplicativo", fontWeight = FontWeight.Bold)
@@ -354,7 +354,7 @@ private fun HistoryItemCard(
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_close),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     AppText("Cancelar", color = MaterialTheme.colorScheme.onSurface)
@@ -370,7 +370,6 @@ private fun HistoryItemCard(
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Column(
@@ -405,7 +404,7 @@ private fun HistoryItemCard(
                 )
                 AppText(
                     text = "Lucro: ${Formatters.formatCurrency(ride.estimatedProfit)}",
-                    color = if (ride.estimatedProfit >= 0) StatusGreenSolid else StatusRedSolid,
+                    color = if (ride.estimatedProfit >= 0) GreenPositive else RedAlert,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -469,7 +468,7 @@ private fun HistoryItemCard(
                                 AppText(text = "• Custo fixo da corrida: ${Formatters.formatCurrency(ride.fixedCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                             AppText(text = "• Custo Total Estimado: ${Formatters.formatCurrency(ride.totalCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            AppText(text = "• Margem de Lucro: ${Formatters.formatPercent(ride.estimatedMarginPercent)}", color = StatusGreenSolid, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                            AppText(text = "• Margem de Lucro: ${Formatters.formatPercent(ride.estimatedMarginPercent)}", color = if (ride.estimatedMarginPercent >= 0) GreenPositive else RedAlert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -485,7 +484,7 @@ private fun HistoryItemCard(
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_share),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         AppText("Compartilhar mensagem ao passageiro", fontWeight = FontWeight.SemiBold)
@@ -502,7 +501,7 @@ private fun HistoryItemCard(
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_share),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         AppText("Compartilhar resumo", fontWeight = FontWeight.SemiBold)
@@ -517,7 +516,7 @@ private fun HistoryItemCard(
                             Icon(
                                 painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_map),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             AppText("Ver embarque no mapa", fontWeight = FontWeight.SemiBold)
@@ -534,7 +533,7 @@ private fun HistoryItemCard(
                             Icon(
                                 painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_map),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             AppText("Ver destino no mapa", fontWeight = FontWeight.SemiBold)
@@ -572,7 +571,7 @@ private fun HistoryItemCard(
                             Icon(
                                 painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trash),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.error
                             )
                             Spacer(Modifier.width(6.dp))
@@ -592,7 +591,6 @@ private fun EmptyHistoryView(onNavigateToCopilot: () -> Unit) {
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Column(

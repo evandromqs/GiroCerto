@@ -6,16 +6,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 
 import androidx.compose.animation.*
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -73,10 +68,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.girocerto.app.theme.BackgroundDark
+import com.girocerto.app.theme.Motion
 import com.girocerto.app.theme.BorderDark
 import com.girocerto.app.theme.PrimaryBlue
 import com.girocerto.app.theme.SurfaceDark
@@ -190,13 +185,13 @@ fun AppNavigation() {
                                 val tint by animateColorAsState(
                                     targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = tween(180),
+                                    animationSpec = tween(Motion.FAST),
                                     label = "tab_tint"
                                 )
                                 val container by animateColorAsState(
                                     targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
                                     else Color.Transparent,
-                                    animationSpec = tween(180),
+                                    animationSpec = tween(Motion.FAST),
                                     label = "tab_container"
                                 )
 
@@ -214,13 +209,7 @@ fun AppNavigation() {
                                                 currentScreen = screen
                                             }
                                         )
-                                        .padding(horizontal = 2.dp)
-                                        .animateContentSize(
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        ),
+                                        .padding(horizontal = 2.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -238,38 +227,17 @@ fun AppNavigation() {
                                         modifier = Modifier.size(20.dp),
                                         tint = tint
                                     )
-                                    AnimatedVisibility(
-                                        // Keep every destination readable and discoverable; the selected
-                                        // destination is distinguished by the raised colored pill.
-                                        visible = true,
-                                        enter = expandHorizontally(
-                                            expandFrom = Alignment.Start,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        ) + fadeIn(animationSpec = tween(160)),
-                                        exit = shrinkHorizontally(
-                                            shrinkTowards = Alignment.Start,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
-                                        ) + fadeOut(animationSpec = tween(120))
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Spacer(Modifier.width(2.dp))
-                                            Text(
-                                                text = screen.title,
-                                                color = tint,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                            )
-                                        }
-                                    }
+                                    Spacer(Modifier.width(2.dp))
+                                    // Every destination stays labelled; the pill marks the selected one.
+                                    Text(
+                                        text = screen.title,
+                                        color = tint,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
                                 }
                             }
                         }
@@ -296,7 +264,7 @@ fun AppNavigation() {
                         Icon(
                             painter = painterResource(com.girocerto.app.R.drawable.ic_chevron_left),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.width(6.dp))
@@ -334,13 +302,13 @@ fun AppNavigation() {
                 transitionSpec = {
                     val forward = targetState.position >= initialState.position
                     val direction = if (forward) 1 else -1
-                    (fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                    (fadeIn(animationSpec = tween(Motion.STANDARD, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
-                            animationSpec = tween(330, easing = FastOutSlowInEasing)
+                            animationSpec = tween(Motion.EMPHASIZED, easing = FastOutSlowInEasing)
                         ) { fullWidth -> fullWidth * direction }) togetherWith
-                        (fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
+                        (fadeOut(animationSpec = tween(Motion.FAST, easing = FastOutSlowInEasing)) +
                         slideOutHorizontally(
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
+                            animationSpec = tween(Motion.EMPHASIZED, easing = FastOutSlowInEasing)
                         ) { fullWidth -> -fullWidth * direction / 3 })
                 }
             ) { screen ->
@@ -403,7 +371,7 @@ fun AppNavigation() {
                 Text(
                     text = "Para exibir o semáforo e os indicadores em miniatura por cima dos aplicativos de corrida enquanto você dirige, o Android exige autorização para 'Sobrepor a outros apps'.\n\nO Giro Certo só toca em outros aplicativos quando você usa Aceitar, um comando de voz confirmado ou a recusa automática.",
                     color = TextSecondary,
-                    fontSize = 13.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {

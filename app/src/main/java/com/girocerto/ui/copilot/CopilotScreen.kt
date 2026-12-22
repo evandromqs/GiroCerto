@@ -23,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -242,7 +241,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                     shape = RoundedCornerShape(AppSpacing.CornerButton),
                     border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                 ) {
-                    Icon(painterResource(R.drawable.ic_copilot), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_copilot), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (readingAllowed || connected) "Leitura de ofertas • permitida" else "Autorizar leitura de ofertas",
@@ -262,7 +261,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                     shape = RoundedCornerShape(AppSpacing.CornerButton),
                     border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                 ) {
-                    Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (overlayAllowed) "Cartão flutuante • permitido" else "Autorizar cartão flutuante",
@@ -283,7 +282,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                         shape = RoundedCornerShape(AppSpacing.CornerButton),
                         border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                     ) {
-                        Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Mostrar botão flutuante", fontWeight = FontWeight.Bold)
                     }
@@ -407,7 +406,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = corner.label,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
@@ -434,7 +433,7 @@ fun CopilotScreen(inModal: Boolean = false) {
             Icon(
                 painter = painterResource(if (showMore) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -547,8 +546,8 @@ fun CopilotScreen(inModal: Boolean = false) {
                     }
 
                     PreferenceRow("Salvar análises automaticamente", policy.autoSave) { update(policy.copy(autoSave = it)) }
-                    PreferenceRow("Rejeitar ofertas no prejuízo automaticamente", policy.autoRejectLoss) { update(policy.copy(autoRejectLoss = it)) }
-                    Text("Recusa automaticamente chamadas avaliadas como Prejuízo nos aplicativos de motorista.",
+                    PreferenceRow("Recusar automaticamente o que não compensa", policy.autoRejectLoss) { update(policy.copy(autoRejectLoss = it)) }
+                    Text("Recusa automaticamente chamadas avaliadas como Não compensa nos aplicativos de motorista.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PreferenceRow("Adicionar 5 min — Uber e 99", policy.addFiveMinutes) { update(policy.copy(addFiveMinutes = it)) }
                     Text("Acrescenta 5 minutos à duração informada para calcular R$/hora e custos com margem. Não estima tempo quando ele não aparece na oferta.",
@@ -566,7 +565,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                         shape = RoundedCornerShape(AppSpacing.CornerButton),
                         border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                     ) {
-                        Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Saiba mais sobre estas opções", fontWeight = FontWeight.Bold)
                     }
@@ -619,7 +618,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                         shape = RoundedCornerShape(AppSpacing.CornerButton),
                         border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                     ) {
-                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Copiar diagnóstico", fontWeight = FontWeight.Bold)
                     }
@@ -644,7 +643,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                 },
                 text = {
                     Text(
-                        text = "Ao ativar o serviço de acessibilidade, o Giro Certo lê textos das janelas dos apps de trabalho selecionados: valores, distâncias, tempos e, quando disponíveis, endereços e avaliações. A leitura acontece no aparelho; o histórico salvo e os ganhos entram no backup em nuvem. As análises só são gravadas quando você salva ou ativa o salvamento automático. OCR e comprovantes de tela são opções separadas, desligadas por padrão. O app toca em botões do aplicativo de motorista quando você usa Aceitar ou um comando de voz confirmado, e também se você ativar a recusa automática de ofertas no prejuízo. Você pode desativar o serviço nas configurações do Android. Metas e diário funcionam sem essa permissão.",
+                        text = "Ao ativar o serviço de acessibilidade, o Giro Certo lê textos das janelas dos apps de trabalho selecionados: valores, distâncias, tempos e, quando disponíveis, endereços e avaliações. A leitura acontece no aparelho; o histórico salvo e os ganhos entram no backup em nuvem. As análises só são gravadas quando você salva ou ativa o salvamento automático. OCR e comprovantes de tela são opções separadas, desligadas por padrão. O app toca em botões do aplicativo de motorista quando você usa Aceitar ou um comando de voz confirmado, e também se você ativar a recusa automática de ofertas que não compensam. Você pode desativar o serviço nas configurações do Android. Metas e diário funcionam sem essa permissão.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -730,7 +729,7 @@ private fun CornerPreview(corner: OverlayCorner, contentColor: Color) {
     }
     Box(
         modifier = Modifier
-            .size(22.dp)
+            .size(20.dp)
             .border(BorderStroke(1.dp, contentColor.copy(alpha = 0.6f)), RoundedCornerShape(5.dp)),
         contentAlignment = alignment
     ) {

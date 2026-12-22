@@ -55,6 +55,7 @@ object AppearancePreferences {
     fun setFontScale(context: Context, value: FontScale) {
         context.getSharedPreferences(FILE, 0).edit().putString(KEY_FONT, value.name).apply()
         _fontScale.value = value
+        com.girocerto.overlay.OverlayController.refreshAppearance()
     }
 
     fun setBubbleSize(context: Context, value: FloatingIconSize) {

@@ -119,7 +119,7 @@ fun DataExportSection() {
                     shape = RoundedCornerShape(AppSpacing.CornerButton),
                     border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                 ) {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Restaurar", fontWeight = FontWeight.Bold)
                 }
@@ -134,7 +134,7 @@ fun DataExportSection() {
                     shape = RoundedCornerShape(AppSpacing.CornerButton),
                     border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
                 ) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Cancelar")
                 }
@@ -198,7 +198,7 @@ fun DataExportSection() {
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
             ) {
-                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exportar meus ganhos", fontWeight = FontWeight.Bold)
             }
@@ -214,7 +214,7 @@ fun DataExportSection() {
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
             ) {
-                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exportar backup completo", fontWeight = FontWeight.Bold)
             }
@@ -230,7 +230,7 @@ fun DataExportSection() {
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
             ) {
-                Icon(painterResource(R.drawable.ic_upload), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_upload), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Restaurar backup", fontWeight = FontWeight.Bold)
             }
@@ -261,7 +261,7 @@ fun DataExportSection() {
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline),
             ) {
-                Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Copiar código de recuperação", fontWeight = FontWeight.Bold)
             }

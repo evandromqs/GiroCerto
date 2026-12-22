@@ -95,7 +95,6 @@ fun CardAndVoiceScreen() {
             backgroundColor = MaterialTheme.colorScheme.surface,
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderThick,
-            shadowOffset = AppSpacing.ShadowOffset,
             shape = RoundedCornerShape(AppSpacing.CornerCard)
         ) {
             Column(
@@ -126,7 +125,6 @@ fun CardAndVoiceScreen() {
             backgroundColor = MaterialTheme.colorScheme.surface,
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderThick,
-            shadowOffset = AppSpacing.ShadowOffset,
             shape = RoundedCornerShape(AppSpacing.CornerCard)
         ) {
             Column(
@@ -167,7 +165,6 @@ private fun SettingsLink(icon: Screen, title: String, subtitle: String, action: 
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Row(
@@ -203,7 +200,6 @@ private fun AppearancePicker() {
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Column(

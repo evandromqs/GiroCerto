@@ -55,7 +55,6 @@ fun ShiftDialog(
             backgroundColor = MaterialTheme.colorScheme.surface,
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderThick,
-            shadowOffset = AppSpacing.ShadowOffset,
             shape = RoundedCornerShape(AppSpacing.CornerCard)
         ) {
             Column(
@@ -143,7 +142,7 @@ fun ShiftDialog(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         AppText("Cancelar")
                     }
@@ -154,7 +153,7 @@ fun ShiftDialog(
                         backgroundColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         leadingIcon = {
-                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
                         },
                         enabled = !saving,
                         onClick = {

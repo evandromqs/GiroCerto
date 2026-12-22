@@ -124,7 +124,6 @@ fun WorkDashboard(
                 backgroundColor = MaterialTheme.colorScheme.surface,
                 borderColor = MaterialTheme.colorScheme.outline,
                 borderWidth = AppSpacing.BorderThick,
-                shadowOffset = AppSpacing.ShadowOffset,
                 shape = RoundedCornerShape(AppSpacing.CornerCard)
             ) {
                 Column(
@@ -162,7 +161,6 @@ fun WorkDashboard(
                 backgroundColor = MaterialTheme.colorScheme.surface,
                 borderColor = MaterialTheme.colorScheme.outline,
                 borderWidth = AppSpacing.BorderThick,
-                shadowOffset = AppSpacing.ShadowOffset,
                 shape = RoundedCornerShape(AppSpacing.CornerCard)
             ) {
                 Column(
@@ -277,7 +275,6 @@ fun WorkDashboard(
                 backgroundColor = MaterialTheme.colorScheme.surface,
                 borderColor = MaterialTheme.colorScheme.outline,
                 borderWidth = AppSpacing.BorderThick,
-                shadowOffset = AppSpacing.ShadowOffset,
                 shape = RoundedCornerShape(AppSpacing.CornerCard)
             ) {
                 Column(
@@ -434,7 +431,7 @@ fun WorkDiaryScreen(
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_refresh),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         AppText("Tentar recuperar")
@@ -487,7 +484,7 @@ fun WorkDiaryScreen(
                 Icon(
                     painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_calendar),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.width(8.dp))
@@ -555,7 +552,6 @@ private fun DayEditor(
             backgroundColor = MaterialTheme.colorScheme.surface,
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderThick,
-            shadowOffset = AppSpacing.ShadowOffset,
             shape = RoundedCornerShape(AppSpacing.CornerCard)
         ) {
             Column(Modifier.padding(AppSpacing.Content), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -583,7 +579,7 @@ private fun DayEditor(
                             else com.girocerto.app.R.drawable.ic_expand_more
                         ),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     AppText(if (expanded == platform.name) "Ocultar detalhes" else "Km e horas em ${platform.label}", fontWeight = FontWeight.SemiBold)
@@ -603,7 +599,6 @@ private fun DayEditor(
             backgroundColor = MaterialTheme.colorScheme.surface,
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderThick,
-            shadowOffset = AppSpacing.ShadowOffset,
             shape = RoundedCornerShape(AppSpacing.CornerCard)
         ) {
             Column(Modifier.padding(AppSpacing.Content), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -659,7 +654,7 @@ private fun DayEditor(
                 Icon(
                     painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trash),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.error
                 )
                 Spacer(Modifier.width(8.dp))
@@ -695,7 +690,7 @@ private fun DayEditor(
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trash),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.error
                     )
                     Spacer(Modifier.width(6.dp))
@@ -799,7 +794,7 @@ private fun WorkPlatformPicker(repo: WorkLedgerRepository) {
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_check),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     AppText(if (saving) "Salvando…" else "Salvar apps", fontWeight = FontWeight.Bold)
@@ -830,7 +825,6 @@ private fun WeeklySummary(date: LocalDate, days: List<WorkDay>, profile: Electri
         backgroundColor = MaterialTheme.colorScheme.surface,
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderThick,
-        shadowOffset = AppSpacing.ShadowOffset,
         shape = RoundedCornerShape(AppSpacing.CornerCard)
     ) {
         Column(

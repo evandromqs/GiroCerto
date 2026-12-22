@@ -61,17 +61,17 @@ internal fun AppUpdatePrompt() {
         confirmButton = {
             when (state.phase) {
                 DownloadPhase.AVAILABLE, DownloadPhase.FAILED -> TextButton(onClick = manager::download) {
-                    Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (state.phase == DownloadPhase.FAILED) "Tentar novamente" else "Baixar atualização")
                 }
                 DownloadPhase.READY -> TextButton(onClick = manager::install) {
-                    Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_open_app), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Instalar atualização")
                 }
                 DownloadPhase.DOWNLOADING -> TextButton(onClick = manager::cancelDownload) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Cancelar download")
                 }
@@ -100,7 +100,7 @@ internal fun AppUpdateSettings() {
             Text("Versão instalada: ${manager.installedName}")
             Text(if (state.checking) "Consultando nova versão…" else state.message)
             TextButton(onClick = manager::open, enabled = !state.checking) {
-                Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(if (state.release == null) "Verificar atualização" else "Ver atualização")
             }

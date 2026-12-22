@@ -32,8 +32,6 @@ fun NeobrutalCard(
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     borderWidth: Dp = AppSpacing.BorderThick,
-    shadowOffset: Dp = 0.dp,
-    shadowColor: Color = Color.Transparent,
     shape: Shape = RoundedCornerShape(AppSpacing.CornerCard),
     content: @Composable ColumnScope.() -> Unit
 ) {

@@ -51,7 +51,7 @@ fun VersionHistorySection() {
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline)
             ) {
-                Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (expanded) "Ocultar histórico de versões" else "Histórico de versões",

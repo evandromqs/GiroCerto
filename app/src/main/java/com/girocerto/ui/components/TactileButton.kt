@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
@@ -25,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.girocerto.app.theme.AppSpacing
+import com.girocerto.app.theme.Motion
 
 /**
  * Primary action button: flat filled surface, hairline border, ripple feedback.
@@ -38,8 +37,6 @@ fun NeobrutalButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     borderWidth: Dp = AppSpacing.BorderAction,
-    shadowOffset: Dp = 0.dp,
-    shadowColor: Color = Color.Transparent,
     shape: Shape = RoundedCornerShape(AppSpacing.CornerButton),
     text: String,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -47,11 +44,7 @@ fun NeobrutalButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) .975f else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
-        label = "button_press",
-    )
+    val scale by animateFloatAsState(if (pressed) .975f else 1f, Motion.press(), label = "button_press")
     Surface(
         onClick = onClick,
         modifier = modifier.alpha(if (enabled) 1f else 0.5f).graphicsLayer { scaleX = scale; scaleY = scale },
@@ -107,7 +100,7 @@ fun TactileButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .975f else 1f, label = "tactile_press")
+    val scale by animateFloatAsState(if (pressed) .975f else 1f, Motion.press(), label = "tactile_press")
     Surface(
         onClick = onClick,
         modifier = modifier.alpha(if (enabled) 1f else 0.5f).graphicsLayer { scaleX = scale; scaleY = scale },

@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.girocerto.app.GiroCertoApp
 import com.girocerto.app.R
+import com.girocerto.app.theme.Motion
 import com.girocerto.monitoring.GiroCertoAccessibilityService
 import com.girocerto.navigation.AppNavigation
 import com.girocerto.overlay.OverlayController
@@ -39,7 +40,7 @@ fun AppEntry() {
         return
     }
     var showingSplash by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(1_250); showingSplash = false }
+    LaunchedEffect(Unit) { delay(600); showingSplash = false }
     if (showingSplash) {
         SplashLoadingScreen()
         return
@@ -116,7 +117,7 @@ private fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
           ) {
             Image(painterResource(R.drawable.ic_girocerto_brand), "Giro Certo", Modifier.size(96.dp))
-            Text("Giro Certo", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+            Text("Giro Certo", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(
                 "Seu copiloto para escolher melhores corridas e acompanhar seus ganhos.",
                 textAlign = TextAlign.Center,
@@ -130,7 +131,7 @@ private fun LoginScreen(
             )
             Spacer(Modifier.height(2.dp))
             Button(onClick = onGoogle, enabled = !loading, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Image(painterResource(R.drawable.ic_google_g), null, Modifier.size(22.dp))
+                Image(painterResource(R.drawable.ic_google_g), null, Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(if (loading) "Abrindo Google…" else "Continuar com Google", fontWeight = FontWeight.Bold)
             }
@@ -185,7 +186,7 @@ private fun SplashLoadingScreen() {
             initialValue = .35f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(520, delayMillis = index * 130, easing = FastOutSlowInEasing),
+                animation = tween(Motion.EMPHASIZED * 2, delayMillis = index * 130, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "dot_$index",
@@ -222,9 +223,9 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
             iconRes = R.drawable.ic_copilot
         ),
         SpotlightStep(
-            tag = "DECISÃO VISUAL SEM TEXTO",
+            tag = "SEMÁFORO DE OFERTAS",
             title = "Semáforo Inteligente",
-            description = "Identifique em 1 segundo no canto da tela se a corrida é Ótima, Boa ou Ruim usando os ícones oficiais e cores de alto contraste.",
+            description = "Veja em 1 segundo se a corrida compensa, pede atenção ou não compensa, pelos ícones e pelas cores.",
             iconRes = R.drawable.ic_goals
         ),
         SpotlightStep(
@@ -278,7 +279,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
                     Text(
                         text = "PASSO ${currentStep + 1} DE ${steps.size}",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     if (currentStep < steps.lastIndex) {
@@ -332,6 +333,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
                         Image(
                             painter = painterResource(step.iconRes),
                             contentDescription = null,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.primary),
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -345,7 +347,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
                         Text(
                             text = step.tag,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -353,7 +355,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
                     Text(
                         text = step.title,
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -384,7 +386,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
 
                             PermissionItemRow(
                                 title = "Acessibilidade do Giro Certo",
-                                subtitle = "Lê dados da oferta sem interferir no app de corrida.",
+                                subtitle = "Lê os dados da oferta. Só toca no app de corrida quando você pedir.",
                                 granted = accessibility,
                                 onAction = {
                                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -431,7 +433,7 @@ private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
                 ) {
                     Text(
                         text = if (currentStep < steps.lastIndex) "Avançar" else "Concluir e Começar",
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -487,13 +489,3 @@ private fun PermissionItemRow(
         }
     }
 }
-
-@Composable
-private fun TutorialScreen(onDone: () -> Unit) = UnifiedOnboardingSpotlightScreen(onDone)
-
-@Composable
-private fun PermissionGuideScreen(onDone: () -> Unit) = UnifiedOnboardingSpotlightScreen(onDone)
-
-@Composable
-private fun PermissionCard(title: String, description: String, granted: Boolean, onClick: () -> Unit) = Unit
-

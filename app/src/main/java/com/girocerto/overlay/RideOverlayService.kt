@@ -4,6 +4,8 @@ import android.app.Service
 import android.util.Log
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -11,7 +13,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -21,6 +22,11 @@ import android.widget.TextView
 import android.widget.Toast
 import com.girocerto.app.GiroCertoApp
 import com.girocerto.app.MainActivity
+import com.girocerto.app.theme.BrandNeonLime
+import com.girocerto.app.theme.BrandRoyalBlue
+import com.girocerto.app.theme.DarkColors
+import com.girocerto.app.theme.LightColors
+import com.girocerto.app.theme.Motion
 import com.girocerto.domain.usecase.AnalyzeRideOffer
 import com.girocerto.domain.model.RideAnalysis
 import com.girocerto.domain.model.RideOffer
@@ -231,7 +237,6 @@ class RideOverlayService : Service() {
 
     private fun showTrashTarget() {
         if (trashTarget != null) return
-        val dark = com.girocerto.app.theme.AppearancePreferences.isDark(this)
         val target = FrameLayout(this).apply {
             contentDescription = "Solte aqui para ocultar"
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -241,25 +246,16 @@ class RideOverlayService : Service() {
             setImageResource(com.girocerto.app.R.drawable.ic_trash)
             setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor(if (dark) "#0E172E" else "#162345"))
-                setStroke(dpToPx(2), Color.parseColor("#0131CD"))
-            }
+            imageTintList = tint(colors.text.toArgb())
+            background = circle(colors.surface.toArgb(), colors.accent.toArgb(), 2)
             elevation = dpToPx(8).toFloat()
         }
         target.addView(icon, FrameLayout.LayoutParams(dpToPx(64), dpToPx(64), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dpToPx(8) })
         target.addView(TextView(this).apply {
-            typeface = resources.getFont(com.girocerto.app.R.font.poppins_medium)
-            tag = "trashLabel"; text = "Solte para ocultar"; textSize = 11.5f; gravity = Gravity.CENTER
-            paint.isFakeBoldText = true
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (dark) "#060B18" else "#0E172E"))
-                setStroke(dpToPx(1), Color.parseColor("#203362"))
-                cornerRadius = dpToPx(10).toFloat()
-            }
+            tag = "trashLabel"; text = "Solte para ocultar"; gravity = Gravity.CENTER
+            textSize = scaled(12f); typeface = BOLD
+            setTextColor(colors.text.toArgb())
+            background = rounded(colors.surface.toArgb(), 8, colors.outline.toArgb())
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dpToPx(32), Gravity.BOTTOM))
         val bottomInset = windowHost.navigationBarInset(dpToPx(24))
         val layout = getWindowLayoutParams(dpToPx(144), dpToPx(112), 0, 0).apply {
@@ -281,19 +277,11 @@ class RideOverlayService : Service() {
     private fun updateTrashHover(hovered: Boolean) {
         if (trashHovered == hovered) return
         trashHovered = hovered
-        val dark = com.girocerto.app.theme.AppearancePreferences.isDark(this)
         trashTarget?.findViewWithTag<View>("trashIcon")?.apply {
-            animate().scaleX(if (hovered) 1.22f else 1f).scaleY(if (hovered) 1.22f else 1f).setDuration(120).start()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                if (hovered) {
-                    setColor(Color.parseColor("#991B1B")) // Vermelho escuro de alerta
-                    setStroke(dpToPx(3), Color.parseColor("#EF4444")) // Borda vermelha brilhante
-                } else {
-                    setColor(Color.parseColor(if (dark) "#0E172E" else "#162345"))
-                    setStroke(dpToPx(2), Color.parseColor("#0131CD"))
-                }
-            }
+            animate().scaleX(if (hovered) 1.22f else 1f).scaleY(if (hovered) 1.22f else 1f).setDuration(Motion.FAST.toLong()).start()
+            background = if (hovered) circle(colors.negative.toArgb(), colors.negative.toArgb(), 3)
+                else circle(colors.surface.toArgb(), colors.accent.toArgb(), 2)
+            (this as android.widget.ImageView).imageTintList = tint(if (hovered) onNegative() else colors.text.toArgb())
             if (hovered) {
                 // Vibração física tátil
                 val vibrator = getSystemService(android.os.Vibrator::class.java)
@@ -310,11 +298,9 @@ class RideOverlayService : Service() {
         }
         trashTarget?.findViewWithTag<TextView>("trashLabel")?.apply {
             text = if (hovered) "Solte agora" else "Solte para ocultar"
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (hovered) "#DC2626" else (if (dark) "#060B18" else "#0E172E")))
-                setStroke(dpToPx(1), Color.parseColor(if (hovered) "#EF4444" else "#203362"))
-                cornerRadius = dpToPx(10).toFloat()
-            }
+            setTextColor(if (hovered) onNegative() else colors.text.toArgb())
+            background = if (hovered) rounded(colors.negative.toArgb(), 8, colors.negative.toArgb())
+                else rounded(colors.surface.toArgb(), 8, colors.outline.toArgb())
         }
     }
 
@@ -423,23 +409,16 @@ class RideOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpToPx(10), 0, dpToPx(10), 0)
         }
-        titleCol.addView(label("Giro Certo", 16f).apply {
-            paint.isFakeBoldText = true
-            setTextColor(Color.WHITE)
-        })
-        titleCol.addView(label("Copiloto em Execução", 10.5f).apply {
-            setTextColor(palette("#B5C9C7"))
+        titleCol.addView(label("Giro Certo", 16f, BOLD))
+        titleCol.addView(label("Copiloto em Execução", 12f).apply {
+            setTextColor(colors.textMuted.toArgb())
         })
         headerRow.addView(titleCol, LinearLayout.LayoutParams(0, -2, 1f))
 
         // 3. Botão fechar vermelho no canto direito (quadrado com bordas curvas, mesmo tamanho 40x40dp)
         val closeBtn = FrameLayout(this).apply {
             elevation = dpToPx(4).toFloat()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#E11D48")) // Vermelho vibrante
-            }
+            background = rounded(colors.negative.toArgb(), 8)
             isClickable = true
             isFocusable = true
             contentDescription = "Recolher painel"
@@ -447,9 +426,9 @@ class RideOverlayService : Service() {
         }
         closeBtn.addView(android.widget.ImageView(this).apply {
             setImageResource(com.girocerto.app.R.drawable.ic_close_panel)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            imageTintList = tint(onNegative())
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, FrameLayout.LayoutParams(dpToPx(22), dpToPx(22), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), Gravity.CENTER))
         headerRow.addView(closeBtn, LinearLayout.LayoutParams(dpToPx(40), dpToPx(40)))
 
         card.addView(headerRow)
@@ -475,13 +454,12 @@ class RideOverlayService : Service() {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                addView(label(value, 17f).apply {
-                    paint.isFakeBoldText = true
-                    setTextColor(if (highlight) Color.parseColor("#B9FC01") else palette("#F9FAFB"))
+                addView(label(value, 18f, BOLD).apply {
+                    if (highlight) setTextColor(colors.accent.toArgb())
                     gravity = Gravity.CENTER
                 })
-                addView(label(title, 11f).apply {
-                    setTextColor(palette("#B5C9C7"))
+                addView(label(title, 12f).apply {
+                    setTextColor(colors.textMuted.toArgb())
                     gravity = Gravity.CENTER
                 })
             }
@@ -500,14 +478,14 @@ class RideOverlayService : Service() {
         summaryContainer.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             setProgress((progress * 1000).toInt())
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#B9FC01"))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(palette("#4B5563"))
+            progressTintList = tint(colors.accent.toArgb())
+            progressBackgroundTintList = tint(colors.outline.toArgb())
         }, LinearLayout.LayoutParams(-1, dpToPx(5)).apply { topMargin = dpToPx(10) })
         card.addView(summaryContainer)
 
         // Divider
         card.addView(View(this).apply {
-            setBackgroundColor(palette("#4B5563"))
+            setBackgroundColor(colors.outline.toArgb())
         }, LinearLayout.LayoutParams(-1, dpToPx(1)).apply { topMargin = dpToPx(4); bottomMargin = dpToPx(14) })
 
         // 3 Buttons aligned horizontally centered
@@ -516,7 +494,8 @@ class RideOverlayService : Service() {
             gravity = Gravity.CENTER
         }
 
-        fun menuButton(iconRes: Int, text: String, activeBg: Int? = null, strokeColor: Int? = null, onClick: () -> Unit): LinearLayout {
+        val brand = BrandRoyalBlue.toArgb()
+        fun menuButton(iconRes: Int, text: String, fill: Int = brand, iconColor: Int = Color.WHITE, onClick: () -> Unit): LinearLayout {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -526,25 +505,20 @@ class RideOverlayService : Service() {
             }
             val iconBtn = android.widget.ImageView(this).apply {
                 setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                imageTintList = tint(iconColor)
                 setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(activeBg ?: Color.parseColor("#0131CD"))
-                    setStroke(dpToPx(1), strokeColor ?: Color.parseColor("#B9FC01"))
-                }
+                background = circle(fill, colors.outline.toArgb(), 1)
                 elevation = dpToPx(3).toFloat()
             }
             col.addView(iconBtn, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)))
-            col.addView(label(text, 11f).apply {
+            col.addView(label(text, 12f).apply {
                 gravity = Gravity.CENTER
-                setTextColor(palette("#F9FAFB"))
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpToPx(6) })
             return col
         }
 
         // Button 1: Registrar Ponto
-        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_trip_clock, "Registrar Ponto", Color.parseColor("#0131CD"), Color.parseColor("#203362")) {
+        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_trip_clock, "Registrar Ponto") {
             val intent = Intent(this@RideOverlayService, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("target_screen", "SHIFT")
@@ -554,7 +528,7 @@ class RideOverlayService : Service() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
 
         // Button 2: Histórico de Corridas
-        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_history, "Histórico", Color.parseColor("#0131CD"), Color.parseColor("#203362")) {
+        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_history, "Histórico") {
             val intent = Intent(this@RideOverlayService, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("target_screen", "HISTORY")
@@ -566,19 +540,15 @@ class RideOverlayService : Service() {
         // Button 3: Ativar / Desativar Cálculo
         val prefs = CopilotPreferences(this)
         val isCalcEnabled = prefs.read().enabled
-        val calcBg = if (isCalcEnabled) Color.parseColor("#B9FC01") else Color.parseColor("#162345")
-        val calcStroke = if (isCalcEnabled) Color.parseColor("#FFFFFF") else Color.parseColor("#203362")
+        val calcBg = if (isCalcEnabled) BrandNeonLime.toArgb() else colors.surfaceVariant.toArgb()
+        val calcIconColor = if (isCalcEnabled) LightColors.text.toArgb() else colors.text.toArgb()
         val calcLabel = if (isCalcEnabled) "Cálculo Ativo" else "Cálculo Pausado"
-        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_copilot, calcLabel, calcBg, calcStroke) {
+        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_copilot, calcLabel, calcBg, calcIconColor) {
             val current = prefs.read()
             val toggled = !current.enabled
             prefs.write(current.copy(enabled = toggled))
             Toast.makeText(this@RideOverlayService, if (toggled) "Cálculo de ofertas ativado!" else "Cálculo pausado", Toast.LENGTH_SHORT).show()
             showQuickMenuMode()
-        }.apply {
-            if (isCalcEnabled) {
-                findViewWithTag<android.widget.ImageView>("calcIcon")?.imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0131CD"))
-            }
         }, LinearLayout.LayoutParams(0, -2, 1f))
 
         card.addView(buttonsRow)
@@ -595,6 +565,8 @@ class RideOverlayService : Service() {
         if (!OverlayController.canDrawOverlays(this)) return
 
         if (currentMode == Mode.OFFER_CARD && currentView?.isAttachedToWindow == true) {
+            // A new offer may arrive while the card is fading out: cancelling keeps it on screen.
+            currentView?.run { animate().cancel(); alpha = 1f; translationY = 0f }
             renderRecentOffers()
             return
         }
@@ -630,7 +602,7 @@ class RideOverlayService : Service() {
 
         renderRecentOffers()
         card.alpha = 0f; card.translationY = dpToPx(8).toFloat()
-        card.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        card.animate().alpha(1f).translationY(0f).setDuration(Motion.STANDARD.toLong()).start()
     }
 
     private fun panelTop(): Int {
@@ -642,35 +614,42 @@ class RideOverlayService : Service() {
 
     private fun panelHeight() = ((resources.displayMetrics.heightPixels - panelTop()) * .50f).toInt()
 
-    private fun panelSurface() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(palette("#243535"), palette("#101818"))).apply {
-        cornerRadius = dpToPx(24).toFloat()
-        setStroke(dpToPx(1), Color.parseColor(if (com.girocerto.app.theme.AppearancePreferences.isDark(this@RideOverlayService)) "#0131CD" else "#D1DBEE"))
+    private val colors get() = if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) DarkColors else LightColors
+
+    /** Text on a [com.girocerto.app.theme.GiroColors.negative] fill. */
+    private fun onNegative() = if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) LightColors.text.toArgb() else Color.WHITE
+
+    private fun tint(color: Int) = android.content.res.ColorStateList.valueOf(color)
+
+    private fun rounded(fill: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dpToPx(radius).toFloat()
+        stroke?.let { setStroke(dpToPx(1), it) }
     }
 
-    private fun offerSurface() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(
-            Color.parseColor(if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) "#162345" else "#FFFFFF"),
-            Color.parseColor(if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) "#0E172E" else "#F4F6FC"),
-        )).apply {
-        cornerRadius = dpToPx(20).toFloat()
-        setStroke(dpToPx(1), Color.parseColor(if (com.girocerto.app.theme.AppearancePreferences.isDark(this@RideOverlayService)) "#203362" else "#D1DBEE"))
+    private fun circle(fill: Int, stroke: Int, strokeWidth: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fill)
+        setStroke(dpToPx(strokeWidth), stroke)
     }
 
-    private fun label(value: String, size: Float = 12f) = TextView(this).apply {
-        text = value; textSize = size; includeFontPadding = false
-        typeface = resources.getFont(com.girocerto.app.R.font.poppins_medium)
-        setTextColor(palette("#F9FAFB"))
+    private fun panelSurface() = rounded(colors.background.toArgb(), 20, colors.outline.toArgb())
+
+    private fun offerSurface() = rounded(colors.surface.toArgb(), 20, colors.outline.toArgb())
+
+    private fun scaled(size: Float) = size * com.girocerto.app.theme.AppearancePreferences.fontScale.value.factor
+
+    private fun label(value: String, size: Float = 12f, face: Typeface = Typeface.DEFAULT) = TextView(this).apply {
+        text = value; textSize = scaled(size); includeFontPadding = false
+        typeface = face
+        setTextColor(colors.text.toArgb())
     }
 
     private fun iconAction(icon: Int, description: String, click: () -> Unit) = android.widget.ImageButton(this).apply {
         setImageResource(icon); contentDescription = description
-        imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0131CD"))
-        setPadding(dpToPx(13), dpToPx(13), dpToPx(13), dpToPx(13))
-        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF),
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#B9FC01"), Color.parseColor("#A5E200"))).apply {
-                cornerRadius = dpToPx(14).toFloat(); setStroke(dpToPx(1), Color.WHITE)
-            }, null)
+        imageTintList = tint(LightColors.text.toArgb())
+        setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12))
+        background = android.graphics.drawable.RippleDrawable(tint(0x40FFFFFF), rounded(BrandNeonLime.toArgb(), 16), null)
         elevation = dpToPx(2).toFloat()
         setOnClickListener { click() }
     }
@@ -688,12 +667,10 @@ class RideOverlayService : Service() {
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(android.widget.ImageView(this).apply {
-            setImageResource(com.girocerto.app.R.drawable.ic_launcher_monochrome)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(
-                "#B9FC01"))
+            setImageResource(com.girocerto.app.R.drawable.ic_girocerto_brand)
             contentDescription = "Giro Certo"
         }, LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)).apply { rightMargin = dpToPx(8) })
-        header.addView(label("Giro Certo", 16f), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("Giro Certo", 16f, BOLD), LinearLayout.LayoutParams(0, -2, 1f))
         // 24dp visible close control (half size), with a 48dp touch target.
         val close = FrameLayout(this).apply {
             contentDescription = "Recolher painel"
@@ -728,15 +705,20 @@ class RideOverlayService : Service() {
     private fun offerRow(entry: RecentOffers.Entry): View {
         val analysis = entry.analysis
         val offer = analysis.offer
-        val dark = com.girocerto.app.theme.AppearancePreferences.isDark(this)
-        val gain = Color.parseColor(if (dark) "#B9FC01" else "#0131CD")
-        val loss = Color.parseColor(if (dark) "#FF3B56" else "#C70D2C")
-        val warning = Color.parseColor(if (dark) "#FFD233" else "#996B00")
-        val decisionColor = when (analysis.trafficLight) { TrafficLightStatus.GREEN -> gain; TrafficLightStatus.RED -> loss; else -> warning }
+        val gain = colors.positive.toArgb()
+        val loss = colors.negative.toArgb()
+        val warning = colors.warning.toArgb()
+        val decisionColor = when (analysis.trafficLight) {
+            TrafficLightStatus.GREEN -> gain
+            TrafficLightStatus.RED -> loss
+            TrafficLightStatus.YELLOW -> warning
+            TrafficLightStatus.INVALID -> colors.textMuted.toArgb()
+        }
         val decision = when (analysis.trafficLight) {
             TrafficLightStatus.GREEN -> "Compensa"
-            TrafficLightStatus.RED -> "Prejuízo"
-            else -> "Atenção"
+            TrafficLightStatus.RED -> "Não compensa"
+            TrafficLightStatus.YELLOW -> "Atenção"
+            TrafficLightStatus.INVALID -> "Sem dados"
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -750,12 +732,12 @@ class RideOverlayService : Service() {
             offer.appName.contains("99") || offer.appName.contains("didi", true) -> com.girocerto.app.R.drawable.platform_ninety_nine
             offer.appName.contains("ifood", true) -> com.girocerto.app.R.drawable.platform_ifood
             offer.appName.contains("keeta", true) -> com.girocerto.app.R.drawable.platform_keeta
-            else -> com.girocerto.app.R.drawable.ic_launcher_monochrome
+            else -> com.girocerto.app.R.drawable.ic_platform_other
         }
         heading.addView(android.widget.ImageView(this).apply {
             setImageResource(icon); contentDescription = "Aplicativo detectado: ${offer.appName}"
         }, LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)).apply { rightMargin = dpToPx(8) })
-        heading.addView(label(String.format(Locale.GERMANY, "R$ %.2f", offer.fare), 22f).apply { paint.isFakeBoldText = true },
+        heading.addView(label(String.format(Locale.GERMANY, "R$ %.2f", offer.fare), 22f, BOLD),
             LinearLayout.LayoutParams(0, -2, 1f))
 
         // Destaque visual no canto direito com o ícone real (ride_quality_*.webp), sem texto "Compensa/Não Compensa"
@@ -763,20 +745,10 @@ class RideOverlayService : Service() {
             TrafficLightStatus.GREEN -> com.girocerto.app.R.drawable.ride_quality_great
             TrafficLightStatus.YELLOW -> com.girocerto.app.R.drawable.ride_quality_good
             TrafficLightStatus.RED -> com.girocerto.app.R.drawable.ride_quality_bad
-            TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ride_quality_good
-        }
-        val qualityBadgeBorderColor = when (analysis.trafficLight) {
-            TrafficLightStatus.GREEN -> Color.parseColor("#B9FC01")
-            TrafficLightStatus.RED -> Color.parseColor("#FF3B56")
-            else -> Color.parseColor("#FFD233")
+            TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ic_quality_unknown
         }
         val qualityContainer = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(12).toFloat()
-                setColor(Color.parseColor(if (dark) "#0E172E" else "#FFFFFF"))
-                setStroke(dpToPx(2), qualityBadgeBorderColor)
-            }
+            background = rounded(colors.surface.toArgb(), 8).apply { setStroke(dpToPx(2), decisionColor) }
             elevation = dpToPx(4).toFloat()
             setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3))
         }
@@ -788,7 +760,7 @@ class RideOverlayService : Service() {
         card.addView(heading)
         if (offer.destinationAddress.isNotBlank()) {
             card.addView(label(offer.destinationAddress, 12f).apply {
-                setTextColor(palette("#B5C9C7")); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(colors.textMuted.toArgb()); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 contentDescription = "Destino: ${offer.destinationAddress}"
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(4) })
         }
@@ -798,9 +770,9 @@ class RideOverlayService : Service() {
         fun measure(iconId: Int, text: String) {
             val group = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             group.addView(android.widget.ImageView(this).apply {
-                setImageResource(iconId); imageTintList = android.content.res.ColorStateList.valueOf(palette("#B5C9C7"))
+                setImageResource(iconId); imageTintList = tint(colors.textMuted.toArgb())
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dpToPx(16), dpToPx(16)).apply { rightMargin = dpToPx(4) })
+            }, LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)).apply { rightMargin = dpToPx(4) })
             group.addView(label(text, 16f))
             measures.addView(group, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -816,14 +788,12 @@ class RideOverlayService : Service() {
         listOf("R$/km", "R$/hora", "Lucro Médio").forEachIndexed { index, title ->
             val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             column.setPadding(dpToPx(6), dpToPx(7), dpToPx(6), dpToPx(7))
-            column.background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (dark) "#162345" else "#E8EDF9")); cornerRadius = dpToPx(12).toFloat()
-            }
-            column.addView(label(amounts[index], 17f).apply {
+            column.background = rounded(colors.surfaceVariant.toArgb(), 8)
+            column.addView(label(amounts[index], 18f, BOLD).apply {
                 setTextColor(if (index != 2) decisionColor else if (analysis.estimatedProfit > 0) gain else if (analysis.estimatedProfit < 0) loss else warning)
                 contentDescription = listOf("Ganho por quilômetro", "Rendimento por hora", "Lucro estimado")[index]
             })
-            column.addView(label(title, 11f))
+            column.addView(label(title, 12f))
             metrics.addView(column, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) leftMargin = dpToPx(6) })
         }
         information.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(10) })
@@ -836,23 +806,10 @@ class RideOverlayService : Service() {
         val isLoss = analysis.trafficLight == TrafficLightStatus.RED
         val acceptBtn = Button(this).apply {
             text = "ACEITAR • R$ " + String.format(Locale.GERMANY, "%.2f", offer.fare)
-            textSize = 14f
-            paint.isFakeBoldText = true
-            setTextColor(if (isLoss) Color.parseColor("#FF4D6D") else Color.parseColor("#0131CD"))
+            textSize = scaled(14f); typeface = BOLD
+            setTextColor(if (isLoss) loss else LightColors.text.toArgb())
             setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6))
-            background = if (isLoss) {
-                GradientDrawable().apply {
-                    setColor(Color.parseColor("#26111C"))
-                    cornerRadius = dpToPx(20).toFloat()
-                    setStroke(dpToPx(1), Color.parseColor("#FF4D6D"))
-                }
-            } else {
-                GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.parseColor("#B9FC01"), Color.parseColor("#A5E200"))).apply {
-                    cornerRadius = dpToPx(20).toFloat()
-                    setStroke(dpToPx(1), Color.WHITE)
-                }
-            }
+            background = if (isLoss) rounded(colors.surface.toArgb(), 16, loss) else rounded(BrandNeonLime.toArgb(), 16)
             elevation = dpToPx(2).toFloat()
             setOnClickListener {
                 acceptAndRecordOffer(analysis)
@@ -862,15 +819,10 @@ class RideOverlayService : Service() {
         // Botão Recusar: salva a rejeição e evita que esta oferta reapareça
         val rejectBtn = Button(this).apply {
             text = "RECUSAR"
-            textSize = 12f
-            paint.isFakeBoldText = true
-            setTextColor(Color.parseColor("#EF4444"))
+            textSize = scaled(12f); typeface = BOLD
+            setTextColor(loss)
             setPadding(dpToPx(12), dpToPx(4), dpToPx(12), dpToPx(4))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#26111C"))
-                cornerRadius = dpToPx(20).toFloat()
-                setStroke(dpToPx(1), Color.parseColor("#EF4444"))
-            }
+            background = rounded(colors.surface.toArgb(), 16, loss)
             elevation = dpToPx(2).toFloat()
             setOnClickListener {
                 rejectedOffers.add(offer, android.os.SystemClock.elapsedRealtime())
@@ -881,8 +833,8 @@ class RideOverlayService : Service() {
         card.addView(rejectBtn, LinearLayout.LayoutParams(-1, dpToPx(36)).apply { topMargin = dpToPx(8) })
         card.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             tag = "offerLifetime"; max = 1000; progress = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#B9FC01"))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(palette("#4B5563"))
+            progressTintList = tint(colors.accent.toArgb())
+            progressBackgroundTintList = tint(colors.outline.toArgb())
             contentDescription = "Tempo restante da oferta"
         }, LinearLayout.LayoutParams(-1, dpToPx(4)).apply { topMargin = dpToPx(12) })
         return card
@@ -954,44 +906,15 @@ class RideOverlayService : Service() {
     // ──────────────────────────────────────────────────────────────────────────
 
     private fun switchToBubble() {
-        showBubbleMode()
-    }
-
-    private fun attachDragListener(view: View) {
-        view.setOnTouchListener(object : View.OnTouchListener {
-            private var initialX = 0
-            private var initialY = 0
-            private var initialTouchX = 0f
-            private var initialTouchY = 0f
-
-            override fun onTouch(v: View?, event: MotionEvent): Boolean {
-                val currentParams = params ?: return false
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        initialX = currentParams.x
-                        initialY = currentParams.y
-                        initialTouchX = event.rawX
-                        initialTouchY = event.rawY
-                        return true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        currentParams.x = initialX + (event.rawX - initialTouchX).toInt()
-                        currentParams.y = initialY + (event.rawY - initialTouchY).toInt()
-                        try {
-                            currentView?.let { root ->
-                                currentParams.x = currentParams.x.coerceIn(0, (resources.displayMetrics.widthPixels - root.width).coerceAtLeast(0))
-                                currentParams.y = currentParams.y.coerceIn(0, (resources.displayMetrics.heightPixels - root.height).coerceAtLeast(0))
-                                windowHost.update(root, currentParams)
-                            }
-                        } catch (e: Exception) {
-                            android.util.Log.w("RideOverlayService", "Failed to update overlay position", e)
-                        }
-                        return true
-                    }
-                }
-                return false
-            }
-        })
+        val card = currentView
+        if (currentMode == Mode.BUBBLE || card?.isAttachedToWindow != true) {
+            showBubbleMode()
+            return
+        }
+        card.animate().alpha(0f).translationY(dpToPx(8).toFloat()).setDuration(Motion.FAST.toLong())
+            // Skip if something else replaced the panel while it was fading.
+            .withEndAction { if (currentView === card) showBubbleMode() }
+            .start()
     }
 
     private fun getWindowLayoutParams(width: Int, height: Int, x: Int, y: Int): WindowManager.LayoutParams {
@@ -1023,24 +946,6 @@ class RideOverlayService : Service() {
         serviceScope.cancel()
     }
 
-    private fun palette(hex: String): Int {
-        val dark = com.girocerto.app.theme.AppearancePreferences.isDark(this)
-        val color = when (hex.uppercase(Locale.ROOT)) {
-            "#101818" -> if (dark) "#060B18" else "#F4F6FC"
-            "#243535" -> if (dark) "#0E172E" else "#FFFFFF"
-            "#304242" -> if (dark) "#162345" else "#E8EDF9"
-            "#4B5563" -> if (dark) "#203362" else "#D1DBEE"
-            "#F9FAFB" -> if (dark) "#FFFFFF" else "#05102E"
-            "#B5C9C7" -> if (dark) "#93A4C8" else "#4B5878"
-            "#FACC15" -> if (dark) "#FFD233" else "#996B00"
-            "#EF4444" -> if (dark) "#FF3B56" else "#C70D2C"
-            "#6B7280" -> if (dark) "#93A4C8" else "#4B5878"
-            "#19BFB0", "#22C55E", "#10B981", "#06B6D4", "#EA1D2C", "#F97316", "#F59E0B" -> "#B9FC01"
-            else -> hex
-        }
-        return Color.parseColor(color)
-    }
-
     private fun dpToPx(dp: Int): Int {
         val density = resources.displayMetrics.density
         return (dp * density).toInt()
@@ -1066,6 +971,8 @@ class RideOverlayService : Service() {
                 now = android.os.SystemClock::elapsedRealtime
             )
         }
+
+        private val BOLD = Typeface.DEFAULT_BOLD
 
         const val ACTION_START_BUBBLE = "com.girocerto.overlay.ACTION_START_BUBBLE"
         const val ACTION_SHOW = "com.girocerto.overlay.ACTION_SHOW"
