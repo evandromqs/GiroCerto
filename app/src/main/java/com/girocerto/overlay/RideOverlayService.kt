@@ -56,7 +56,8 @@ class RideOverlayService : Service() {
     private var trashTarget: FrameLayout? = null
     private var trashHovered = false
     private var params: WindowManager.LayoutParams? = null
-    private val sharedPrefs: SharedPreferences = getSharedPreferences("girocerto_overlay", MODE_PRIVATE)
+    // Lazy: the service has no base context while its fields are being initialized.
+    private val sharedPrefs: SharedPreferences by lazy { getSharedPreferences("girocerto_overlay", MODE_PRIVATE) }
 
     // Posição na tela (persistida durante a sessão)
     private var posX: Int = 30
@@ -145,7 +146,7 @@ class RideOverlayService : Service() {
                 if (isOfferRejected(offerKey)) {
                     Log.i("GiroOverlay", "Offer already rejected: $offerKey, switching to bubble mode")
                     showBubbleMode()
-                    return@when START_NOT_STICKY
+                    return START_NOT_STICKY
                 }
                 currentAnalysis = analyzeRideOffer(offer, settings).let { analysis ->
                     if (reason.isBlank()) analysis else analysis.copy(decisionReason = reason)
