@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.34",
+    "changes": [
+      "Correção do fechamento ao abrir a janela flutuante e das ofertas recusadas, que agora voltam a aparecer depois de 2 minutos.",
+      "Aceite só registra o ganho quando o toque funciona, sem duplicar; voz pede confirmação para aceitar e recusar.",
+      "O segundo turno do dia soma ao primeiro, e apps não reconhecidos entram em Outros.",
+      "Avisos de privacidade atualizados: ganhos e histórico salvo são enviados ao backup em nuvem.",
+      "Visual padronizado: Compensa em verde, mesma fonte e cores na janela flutuante, ícones e animações revisados."
+    ]
+  },
+  {
     "version": "1.0.33",
     "changes": [
       "Correção na leitura OCR/acessibilidade de corridas de passageiro (carro e moto) na Uber e 99, ignorando tarifas por unidade (R$/km, R$/h) e bônus (+R$) na contagem de preço."
