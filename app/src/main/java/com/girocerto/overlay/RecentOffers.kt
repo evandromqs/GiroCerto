@@ -1,6 +1,7 @@
 package com.girocerto.overlay
 
 import com.girocerto.domain.model.RideAnalysis
+import com.girocerto.domain.model.RideOffer
 
 /** Session-only observations, not a promise that the platform still offers the trip. */
 internal class RecentOffers(private val defaultLifetimeMs: Long = 15_000L) {
@@ -34,6 +35,9 @@ internal class RecentOffers(private val defaultLifetimeMs: Long = 15_000L) {
         entries.entries.removeAll { now - it.value.firstSeen >= it.value.lifetimeMs }
         return entries.values.toList().asReversed()
     }
+
+    /** Drops a card the driver acted on; the observation is kept so it is not listed again. */
+    fun remove(offer: RideOffer) { entries.values.removeAll { it.analysis.offer == offer } }
 
     fun clear() { entries.clear(); lastSeen.clear() }
 }

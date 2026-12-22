@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 enum class WorkPlatform(val label: String) {
     UBER("Uber"), UBER_EATS("Uber Eats"), IFOOD("iFood"),
-    NINETY_NINE("99"), FOOD_99("99Food"), KEETA("Keeta");
+    NINETY_NINE("99"), FOOD_99("99Food"), KEETA("Keeta"), OTHER("Outros");
 
     companion object {
         fun fromAppName(appName: String): WorkPlatform {
@@ -16,7 +16,7 @@ enum class WorkPlatform(val label: String) {
                 lower.contains("99") || lower.contains("didi") -> NINETY_NINE
                 lower.contains("ifood") -> IFOOD
                 lower.contains("keeta") -> KEETA
-                else -> UBER
+                else -> OTHER
             }
         }
     }
@@ -91,6 +91,16 @@ data class WorkDay(
     val grossPerHour get() = if (activeHours > 0) revenue / activeHours else null
     val grossPerKm get() = if (totalKm > 0) revenue / totalKm else null
 }
+
+/**
+ * Adds a finished shift to the day. [dayKmAtStart] is the day total when the shift began: the
+ * odometer already covers rides recorded during the shift, so they must not be counted twice.
+ */
+fun WorkDay.addShift(hours: Double?, odometerKm: Double?, dayKmAtStart: Double) = copy(
+    activeHours = (activeHours + (hours ?: 0.0)).coerceAtMost(24.0),
+    totalKm = if (odometerKm == null) totalKm
+        else dayKmAtStart + maxOf(odometerKm, totalKm - dayKmAtStart)
+)
 
 /** Keep historical or unsaved amounts visible even after deselecting a platform. */
 fun platformsForDay(selected: Set<WorkPlatform>, entries: List<PlatformWork>): Set<WorkPlatform> =

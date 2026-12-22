@@ -43,7 +43,7 @@ class GiroCertoAccessibilityService : AccessibilityService() {
             reject = actions::reject,
             report = ::reportReader,
             recordFailure = ::recordFailure,
-            publishAnalysis = { _lastAnalyzedRide.value = it },
+            publishAnalysis = { _lastAnalyzedRide.value = it; lastAnalyzedAt = android.os.SystemClock.elapsedRealtime() },
             settingsRepository = GiroCertoApp.instance.settingsRepository,
             rideHistoryRepository = GiroCertoApp.instance.rideRepository
         )
@@ -286,11 +286,11 @@ class GiroCertoAccessibilityService : AccessibilityService() {
         analysisCoordinator.process(result, packageName)
     }
 
-    fun clickAcceptCurrentOffer(targetPackage: String = ""): Boolean {
+    fun clickAcceptCurrentOffer(targetPackage: String): Boolean {
         return actions.accept(targetPackage)
     }
 
-    fun clickRejectCurrentOffer(targetPackage: String = ""): Boolean {
+    fun clickRejectCurrentOffer(targetPackage: String): Boolean {
         return actions.reject(targetPackage)
     }
 
@@ -329,7 +329,14 @@ class GiroCertoAccessibilityService : AccessibilityService() {
         fun requestDisconnect(targetPackage: String): Boolean =
             serviceInstance?.clickDisconnectCurrentApp(targetPackage) ?: false
 
-        fun currentOfferPackage(): String = _lastAnalyzedRide.value?.offer?.sourcePackage.orEmpty()
+        /** The last offer read, only while a driver app can still be showing it. */
+        fun currentOffer(): RideAnalysis? = _lastAnalyzedRide.value
+            ?.takeIf { android.os.SystemClock.elapsedRealtime() - lastAnalyzedAt < OFFER_VALID_MS }
+
+        fun currentOfferPackage(): String = currentOffer()?.offer?.sourcePackage.orEmpty()
+
+        private const val OFFER_VALID_MS = 30_000L
+        @Volatile private var lastAnalyzedAt = 0L
 
         // Aplicativos suportados para leitura de ofertas
         val TARGET_PACKAGES = setOf(

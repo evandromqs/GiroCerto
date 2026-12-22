@@ -1,7 +1,6 @@
 package com.girocerto.overlay
 
 import android.app.Service
-import android.content.SharedPreferences
 import android.util.Log
 import android.content.Intent
 import android.graphics.Color
@@ -56,9 +55,6 @@ class RideOverlayService : Service() {
     private var trashTarget: FrameLayout? = null
     private var trashHovered = false
     private var params: WindowManager.LayoutParams? = null
-    // Lazy: the service has no base context while its fields are being initialized.
-    private val sharedPrefs: SharedPreferences by lazy { getSharedPreferences("girocerto_overlay", MODE_PRIVATE) }
-
     // Posição na tela (persistida durante a sessão)
     private var posX: Int = 30
     private var posY: Int = 300
@@ -69,12 +65,6 @@ class RideOverlayService : Service() {
     private var currentAnalysis: RideAnalysis? = null
     private val recentOffers = RecentOffers()
     private val analyzeRideOffer = AnalyzeRideOffer()
-    private val acceptedRideRecorder by lazy {
-        AcceptedRideRecorder(
-            GiroCertoApp.instance.rideRepository,
-            GiroCertoApp.instance.workRepository
-        )
-    }
     private val expiryTick = object : Runnable {
         override fun run() {
             val entries = recentOffers.active(android.os.SystemClock.elapsedRealtime())
@@ -141,11 +131,9 @@ class RideOverlayService : Service() {
                     addedMinutes = intent.getIntExtra("added_minutes", 0)
                 )
                 val settings = GiroCertoApp.instance.settingsRepository.settings.value
-                val offerKey = "${appName}:${fare}:${distance}"
-                // Check if this offer was previously rejected - if so, don't show it again
-                if (isOfferRejected(offerKey)) {
-                    Log.i("GiroOverlay", "Offer already rejected: $offerKey, switching to bubble mode")
-                    showBubbleMode()
+                if (rejectedOffers.contains(offer, android.os.SystemClock.elapsedRealtime())) {
+                    Log.i("GiroOverlay", "Offer rejected moments ago; not showing it again")
+                    ensureBubble()
                     return START_NOT_STICKY
                 }
                 currentAnalysis = analyzeRideOffer(offer, settings).let { analysis ->
@@ -885,8 +873,8 @@ class RideOverlayService : Service() {
             }
             elevation = dpToPx(2).toFloat()
             setOnClickListener {
-                val offerKey = "${offer.appName}:${offer.fare}:${offer.distanceKm}"
-                markOfferRejected(offerKey)
+                rejectedOffers.add(offer, android.os.SystemClock.elapsedRealtime())
+                recentOffers.remove(offer)
                 switchToBubble()
             }
         }
@@ -901,29 +889,20 @@ class RideOverlayService : Service() {
     }
 
     private fun acceptAndRecordOffer(analysis: RideAnalysis) {
-        val offer = analysis.offer
-        // 1. Traz o aplicativo de motorista para o primeiro plano
-        openPlatform(offer)
-        // 2. Dispara o clique automático de aceitar via acessibilidade com retentativas
-        val targetPkg = offer.sourcePackage
-        var attempts = 0
-        val maxAttempts = 8
-        val clickRunnable = object : Runnable {
-            override fun run() {
-                val success = com.girocerto.monitoring.GiroCertoAccessibilityService.requestAcceptOffer(targetPkg)
-                if (!success && attempts < maxAttempts) {
-                    attempts++
-                    autoDismissHandler.postDelayed(this, 300)
-                }
-            }
-        }
-        autoDismissHandler.postDelayed(clickRunnable, 250)
-        // 3. Salva a corrida no histórico e registra no fechamento diário
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            acceptedRideRecorder.record(analysis)
-        }
+        recentOffers.remove(analysis.offer)
+        openPlatform(analysis.offer)
         Toast.makeText(this, "Aceitando corrida...", Toast.LENGTH_SHORT).show()
         switchToBubble()
+        val context = applicationContext
+        acceptanceScope.launch {
+            val message = when (acceptance.accept(analysis)) {
+                OfferAcceptance.Result.ACCEPTED -> "Corrida aceita e registrada"
+                OfferAcceptance.Result.CLICK_FAILED -> "Não consegui aceitar. Toque no botão do aplicativo; nada foi registrado."
+                OfferAcceptance.Result.SAVE_FAILED -> "Corrida aceita, mas não foi possível registrar os ganhos"
+                OfferAcceptance.Result.DUPLICATE -> "Essa corrida já foi aceita"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openPlatform(offer: RideOffer) {
@@ -976,14 +955,6 @@ class RideOverlayService : Service() {
 
     private fun switchToBubble() {
         showBubbleMode()
-    }
-
-    private fun markOfferRejected(key: String) {
-        sharedPrefs.edit().putBoolean(key, true).apply()
-    }
-
-    private fun isOfferRejected(key: String): Boolean {
-        return sharedPrefs.getBoolean(key, false)
     }
 
     private fun attachDragListener(view: View) {
@@ -1078,6 +1049,24 @@ class RideOverlayService : Service() {
     private fun bubbleSize() = dpToPx(com.girocerto.app.theme.AppearancePreferences.bubbleSize.value.dp)
 
     companion object {
+        /** Process-wide so a rejection survives the service being stopped and started again. */
+        internal val rejectedOffers = RejectedOffers()
+
+        // Outlives the overlay: hiding the window must not cancel an acceptance being recorded.
+        private val acceptanceScope = kotlinx.coroutines.MainScope()
+
+        internal val acceptance by lazy {
+            val recorder = AcceptedRideRecorder(
+                GiroCertoApp.instance.rideRepository,
+                GiroCertoApp.instance.workRepository
+            )
+            OfferAcceptance(
+                click = com.girocerto.monitoring.GiroCertoAccessibilityService::requestAcceptOffer,
+                record = { kotlinx.coroutines.withContext(Dispatchers.IO) { recorder.record(it) } },
+                now = android.os.SystemClock::elapsedRealtime
+            )
+        }
+
         const val ACTION_START_BUBBLE = "com.girocerto.overlay.ACTION_START_BUBBLE"
         const val ACTION_SHOW = "com.girocerto.overlay.ACTION_SHOW"
         const val ACTION_STOP = "com.girocerto.overlay.ACTION_STOP"

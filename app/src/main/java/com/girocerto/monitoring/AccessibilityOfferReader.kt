@@ -365,7 +365,8 @@ object AccessibilityOfferReader {
                     fullText.contains("99Food", ignoreCase = true) ||
                             fullText.contains("DiDi Food", ignoreCase = true) -> "99Food"
                     fullText.contains("99Pop", ignoreCase = true) ||
-                            fullText.contains("99\b".toRegex()) -> "99"
+                            // "99" as a word, never the cents of a price such as "4,99".
+                            fullText.contains("(?<![0-9.,])99\\b".toRegex()) -> "99"
                     fullText.contains("iFood", ignoreCase = true) -> "iFood"
                     fullText.contains("inDrive", ignoreCase = true) -> "inDrive"
                     fullText.contains("Keeta", ignoreCase = true) -> "Keeta"

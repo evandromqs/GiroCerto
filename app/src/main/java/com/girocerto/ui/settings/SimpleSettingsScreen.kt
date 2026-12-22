@@ -60,7 +60,7 @@ fun SimpleSettingsScreen(onCopilot: () -> Unit, onProfile: () -> Unit, onAdvance
         VersionHistorySection()
         DataExportSection()
         AppText(
-            text = "Seu perfil e os fechamentos ficam no aparelho e podem participar do backup do Android, conforme suas configurações. Ofertas e estados de permissões não entram nesse backup. A leitura de ofertas não registra ganhos realizados automaticamente.",
+            text = "Seu perfil, os fechamentos e o histórico de ofertas salvas, inclusive endereços, são enviados automaticamente ao backup em nuvem do Giro Certo. A leitura de ofertas não registra ganhos realizados automaticamente.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -401,7 +401,7 @@ fun AppNavigation() {
             },
             text = {
                 Text(
-                    text = "Para exibir o semáforo e os indicadores em miniatura por cima dos aplicativos de corrida enquanto você dirige, o Android exige autorização para 'Sobrepor a outros apps'.\n\nO Giro Certo não interfere nem clica em outros aplicativos.",
+                    text = "Para exibir o semáforo e os indicadores em miniatura por cima dos aplicativos de corrida enquanto você dirige, o Android exige autorização para 'Sobrepor a outros apps'.\n\nO Giro Certo só toca em outros aplicativos quando você usa Aceitar, um comando de voz confirmado ou a recusa automática.",
                     color = TextSecondary,
                     fontSize = 13.sp
                 )

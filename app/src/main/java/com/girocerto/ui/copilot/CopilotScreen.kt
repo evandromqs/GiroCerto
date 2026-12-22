@@ -209,7 +209,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                 )
                 Text(voiceStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Comandos: “recusar corrida”, “desconectar Uber”, “voltar para o Waze” e “abrir Google Maps”. Recusar e desconectar sempre pedem confirmação.",
+                    "Comandos: “recusar corrida”, “desconectar Uber”, “voltar para o Waze” e “abrir Google Maps”. Aceitar, recusar e desconectar sempre pedem confirmação.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -644,7 +644,7 @@ fun CopilotScreen(inModal: Boolean = false) {
                 },
                 text = {
                     Text(
-                        text = "Ao ativar o serviço de acessibilidade, o Giro Certo lê textos das janelas dos apps de trabalho selecionados: valores, distâncias, tempos e, quando disponíveis, endereços e avaliações. O processamento acontece no aparelho. As análises só são gravadas quando você salva ou ativa o salvamento automático. OCR e comprovantes de tela são opções separadas, desligadas por padrão. O app não aceita corridas nem executa gestos por você. Você pode desativar o serviço nas configurações do Android. Metas e diário funcionam sem essa permissão.",
+                        text = "Ao ativar o serviço de acessibilidade, o Giro Certo lê textos das janelas dos apps de trabalho selecionados: valores, distâncias, tempos e, quando disponíveis, endereços e avaliações. A leitura acontece no aparelho; o histórico salvo e os ganhos entram no backup em nuvem. As análises só são gravadas quando você salva ou ativa o salvamento automático. OCR e comprovantes de tela são opções separadas, desligadas por padrão. O app toca em botões do aplicativo de motorista quando você usa Aceitar ou um comando de voz confirmado, e também se você ativar a recusa automática de ofertas no prejuízo. Você pode desativar o serviço nas configurações do Android. Metas e diário funcionam sem essa permissão.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

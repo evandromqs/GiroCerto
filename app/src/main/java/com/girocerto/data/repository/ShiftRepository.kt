@@ -29,7 +29,8 @@ class ShiftRepository(context: Context) : ShiftTrackerRepository {
                 startKm = if (json.has("startKm") && !json.isNull("startKm")) json.getDouble("startKm") else null,
                 endTime = if (json.has("endTime") && !json.isNull("endTime")) json.getString("endTime") else null,
                 endKm = if (json.has("endKm") && !json.isNull("endKm")) json.getDouble("endKm") else null,
-                isActive = json.optBoolean("isActive", true)
+                isActive = json.optBoolean("isActive", true),
+                dayKmAtStart = json.optDouble("dayKmAtStart", 0.0)
             )
             _currentShift.value = shift
         } catch (_: Exception) {
@@ -37,12 +38,13 @@ class ShiftRepository(context: Context) : ShiftTrackerRepository {
         }
     }
 
-    override fun startShift(time: String, km: Double?): ShiftRecord {
+    override fun startShift(time: String, km: Double?, dayKm: Double): ShiftRecord {
         val shift = ShiftRecord(
             date = LocalDate.now(),
             startTime = time,
             startKm = km,
-            isActive = true
+            isActive = true,
+            dayKmAtStart = dayKm
         )
         save(shift)
         return shift
@@ -72,6 +74,7 @@ class ShiftRepository(context: Context) : ShiftTrackerRepository {
             if (shift.endTime != null) put("endTime", shift.endTime)
             if (shift.endKm != null) put("endKm", shift.endKm)
             put("isActive", shift.isActive)
+            put("dayKmAtStart", shift.dayKmAtStart)
         }
         prefs.edit().putString("active_shift", json.toString()).apply()
         _currentShift.value = shift

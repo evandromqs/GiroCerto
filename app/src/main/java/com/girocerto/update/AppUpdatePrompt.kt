@@ -104,7 +104,7 @@ internal fun AppUpdateSettings() {
                 Spacer(Modifier.width(6.dp))
                 Text(if (state.release == null) "Verificar atualização" else "Ver atualização")
             }
-            Text("A consulta usa o GitHub. Seus ganhos e os dados das ofertas continuam no aparelho.", style = MaterialTheme.typography.bodySmall)
+            Text("A consulta usa o GitHub e não envia seus ganhos nem os dados das ofertas.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

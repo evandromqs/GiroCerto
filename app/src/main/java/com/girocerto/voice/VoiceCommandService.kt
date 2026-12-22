@@ -10,7 +10,13 @@ import android.speech.*
 import android.speech.tts.TextToSpeech
 import androidx.core.content.ContextCompat
 import com.girocerto.app.MainActivity
+import com.girocerto.domain.model.RideAnalysis
+import com.girocerto.overlay.OfferAcceptance
+import com.girocerto.overlay.RideOverlayService
 import com.girocerto.monitoring.GiroCertoAccessibilityService
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
@@ -22,10 +28,11 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
     private var readyToSpeak = false
     private var pending: PendingAction? = null
     private var listening = false
+    private val scope = MainScope()
 
     private sealed interface PendingAction {
-        data class Accept(val packageName: String) : PendingAction
-        data class Reject(val packageName: String) : PendingAction
+        data class Accept(val analysis: RideAnalysis) : PendingAction
+        data class Reject(val analysis: RideAnalysis) : PendingAction
         data class Disconnect(val app: WorkApp?, val packageName: String) : PendingAction
     }
 
@@ -43,14 +50,21 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
             stopVoiceCommands()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification("Aguardando seu comando"))
+        // A microphone service may not run without the permission, which can be revoked at any time.
+        val started = hasMicrophonePermission(this) &&
+            runCatching { startForeground(NOTIFICATION_ID, notification("Aguardando seu comando")) }.isSuccess
+        if (!started) {
+            _status.value = "Permita o microfone para usar comandos de voz"
+            stopSelf()
+            return START_NOT_STICKY
+        }
         _running.value = true
         scheduleListening(250)
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun startListening() {
-        if (!_running.value || listening || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (!_running.value || listening || !hasMicrophonePermission(this)) return
         listening = true
         _status.value = if (pending == null) "Ouvindo comando…" else "Diga confirmar ou cancelar"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -86,29 +100,19 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
         }
         when (command) {
             VoiceCommand.AcceptOffer -> {
-                val pkg = GiroCertoAccessibilityService.currentOfferPackage()
-                if (pkg.isBlank()) speak("Não encontrei uma oferta ativa")
+                val offer = GiroCertoAccessibilityService.currentOffer()
+                if (offer == null) speak("Não encontrei uma oferta ativa")
                 else {
-                    // Executa o clique de aceitar diretamente via Acessibilidade
-                    val ok = GiroCertoAccessibilityService.requestAcceptOffer(pkg)
-                    if (ok) {
-                        speak("Corrida aceita")
-                    } else {
-                        speak("Não consegui tocar no botão aceitar")
-                    }
+                    pending = PendingAction.Accept(offer)
+                    speak("Confirmar aceitar ${offer.offer.appName} de ${money(offer.offer.fare)} reais?")
                 }
             }
             VoiceCommand.RejectOffer -> {
-                val pkg = GiroCertoAccessibilityService.currentOfferPackage()
-                if (pkg.isBlank()) speak("Não encontrei uma oferta ativa")
+                val offer = GiroCertoAccessibilityService.currentOffer()
+                if (offer == null) speak("Não encontrei uma oferta ativa")
                 else {
-                    // Executa recusa com confirmação rápida ou direta
-                    val ok = GiroCertoAccessibilityService.requestRejectOffer(pkg)
-                    if (ok) {
-                        speak("Oferta recusada")
-                    } else {
-                        speak("Não encontrei o botão de recusar")
-                    }
+                    pending = PendingAction.Reject(offer)
+                    speak("Confirmar recusar ${offer.offer.appName} de ${money(offer.offer.fare)} reais?")
                 }
             }
             VoiceCommand.PunchShift -> {
@@ -150,15 +154,29 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
     private fun execute(action: PendingAction) {
         when (action) {
             is PendingAction.Accept -> {
-                val ok = GiroCertoAccessibilityService.requestAcceptOffer(action.packageName)
-                if (ok) speak("Corrida aceita") else speak("Não consegui tocar no botão aceitar")
+                if (!isStillCurrent(action.analysis)) speak("A oferta expirou")
+                else scope.launch {
+                    speak(
+                        when (RideOverlayService.acceptance.accept(action.analysis)) {
+                            OfferAcceptance.Result.ACCEPTED -> "Corrida aceita"
+                            OfferAcceptance.Result.CLICK_FAILED -> "Não consegui tocar no botão aceitar"
+                            OfferAcceptance.Result.SAVE_FAILED -> "Corrida aceita, mas não foi registrada"
+                            OfferAcceptance.Result.DUPLICATE -> "Essa corrida já foi aceita"
+                        }
+                    )
+                }
             }
             is PendingAction.Reject -> {
-                val ok = GiroCertoAccessibilityService.requestRejectOffer(action.packageName)
-                if (ok) handler.postDelayed({
-                    GiroCertoAccessibilityService.requestRejectOffer(action.packageName)
-                    speak("Oferta recusada")
-                }, 600) else speak("Não encontrei o botão de recusar")
+                val offer = action.analysis.offer
+                if (!isStillCurrent(action.analysis)) speak("A oferta expirou")
+                else if (GiroCertoAccessibilityService.requestRejectOffer(offer.sourcePackage)) {
+                    RideOverlayService.rejectedOffers.add(offer, SystemClock.elapsedRealtime())
+                    // Some apps ask for a second tap to confirm the refusal.
+                    handler.postDelayed({
+                        GiroCertoAccessibilityService.requestRejectOffer(offer.sourcePackage)
+                        speak("Oferta recusada")
+                    }, 600)
+                } else speak("Não encontrei o botão de recusar")
             }
             is PendingAction.Disconnect -> {
                 launchPackage(action.packageName)
@@ -172,6 +190,12 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
             }
         }
     }
+
+    /** A newer offer must not be acted on with the confirmation given for an older one. */
+    private fun isStillCurrent(analysis: RideAnalysis) =
+        GiroCertoAccessibilityService.currentOffer()?.offer == analysis.offer
+
+    private fun money(value: Double) = String.format(Locale.GERMANY, "%.2f", value)
 
     private fun openNavigator(navigator: Navigator) {
         val pkg = if (navigator == Navigator.WAZE) "com.waze" else "com.google.android.apps.maps"
@@ -241,6 +265,7 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
     override fun onDestroy() {
         _running.value = false; listening = false
         handler.removeCallbacksAndMessages(null)
+        scope.cancel()
         recognizer?.destroy(); recognizer = null
         tts?.shutdown(); tts = null
         super.onDestroy()
@@ -256,7 +281,14 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
         private val _status = MutableStateFlow("Comandos de voz desativados")
         val status = _status.asStateFlow()
 
-        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, VoiceCommandService::class.java))
+        private fun hasMicrophonePermission(context: Context) =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+        fun start(context: Context) {
+            if (hasMicrophonePermission(context)) {
+                ContextCompat.startForegroundService(context, Intent(context, VoiceCommandService::class.java))
+            } else _status.value = "Permita o microfone para usar comandos de voz"
+        }
         fun stop(context: Context) = context.startService(Intent(context, VoiceCommandService::class.java).setAction(ACTION_STOP))
     }
 }

@@ -21,6 +21,7 @@ import com.girocerto.app.R
 import com.girocerto.app.theme.AppSpacing
 import com.girocerto.domain.model.ShiftRecord
 import com.girocerto.domain.model.WorkDay
+import com.girocerto.domain.model.addShift
 import com.girocerto.domain.repository.ShiftTrackerRepository
 import com.girocerto.domain.repository.WorkLedgerRepository
 import com.girocerto.ui.components.AppText
@@ -43,6 +44,7 @@ fun ShiftDialog(
     var timeInput by remember(currentShift) { mutableStateOf(ShiftRecord.currentTimeString()) }
     var kmInput by remember(currentShift) { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         NeobrutalCard(
@@ -154,53 +156,61 @@ fun ShiftDialog(
                         leadingIcon = {
                             Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
                         },
+                        enabled = !saving,
                         onClick = {
+                            val time = ShiftRecord.normalizeTime(timeInput)
                             val kmValue = kmInput.replace(',', '.').toDoubleOrNull()
-                            if (isActive) {
-                                val start = currentShift?.startKm
-                                if (start != null && kmValue != null && kmValue < start) {
-                                    errorMessage = "O km final não pode ser menor que o inicial (${start.toInt()} km)"
-                                    return@NeobrutalButton
-                                }
-                                val finished = shiftRepository.endShift(timeInput.trim(), kmValue)
-                                if (finished != null) {
-                                    val duration = finished.durationHours
-                                    val totalOdometer = finished.totalOdometerKm
-                                    scope.launch {
-                                        // Update day record with shift hours/km if available
-                                        val today = LocalDate.now()
-                                        val existing = workRepository.days.value.firstOrNull { it.date == today }
-                                        val profile = workRepository.profile.value
-                                        if (existing != null) {
-                                            val updated = existing.copy(
-                                                activeHours = duration ?: existing.activeHours,
-                                                totalKm = totalOdometer ?: existing.totalKm
-                                            )
-                                            workRepository.saveDay(updated)
-                                        } else if (duration != null || totalOdometer != null) {
-                                            val day = WorkDay(
-                                                date = today,
-                                                entries = emptyList(),
-                                                totalKm = totalOdometer ?: 0.0,
-                                                activeHours = duration ?: 0.0,
-                                                fixedCost = profile?.dailyFixedCost ?: 0.0,
-                                                variablePerKm = profile?.variablePerKm ?: 0.0,
-                                                grossGoal = profile?.dailyGrossGoal ?: 0.0,
-                                                weeklyRent = profile?.weeklyRent
-                                            )
-                                            workRepository.saveDay(day)
-                                        }
-                                    }
-                                    val msg = "Turno encerrado! " +
-                                        (duration?.let { String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1fh", it) } ?: "") +
-                                        (totalOdometer?.let { " • " + String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f km", it) } ?: "")
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                }
+                            val today = workRepository.days.value.firstOrNull { it.date == LocalDate.now() }
+                            val active = currentShift?.takeIf { it.isActive }
+                            if (time == null) {
+                                errorMessage = "Informe o horário no formato 08:30"
+                            } else if (kmInput.isNotBlank() && kmValue == null) {
+                                errorMessage = "Informe o km apenas com números"
+                            } else if (active == null) {
+                                shiftRepository.startShift(time, kmValue, today?.totalKm ?: 0.0)
+                                Toast.makeText(context, "Turno iniciado às $time!", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            } else if (active.startKm != null && kmValue != null && kmValue < active.startKm) {
+                                errorMessage = "O km final não pode ser menor que o inicial (${active.startKm.toInt()} km)"
+                            } else if (active.startKm != null && kmValue != null && kmValue - active.startKm > 2000) {
+                                errorMessage = "O turno passaria de 2000 km. Confira o km final."
                             } else {
-                                shiftRepository.startShift(timeInput.trim(), kmValue)
-                                Toast.makeText(context, "Turno iniciado às $timeInput!", Toast.LENGTH_SHORT).show()
+                                val finished = active.copy(endTime = time, endKm = kmValue, isActive = false)
+                                val duration = finished.durationHours
+                                val distance = finished.totalOdometerKm
+                                saving = true
+                                scope.launch {
+                                    try {
+                                        val profile = workRepository.profile.value
+                                        val day = today ?: WorkDay(
+                                            date = LocalDate.now(),
+                                            entries = emptyList(),
+                                            totalKm = 0.0,
+                                            activeHours = 0.0,
+                                            fixedCost = profile?.dailyFixedCost ?: 0.0,
+                                            variablePerKm = profile?.variablePerKm ?: 0.0,
+                                            grossGoal = profile?.dailyGrossGoal ?: 0.0,
+                                            weeklyRent = profile?.weeklyRent
+                                        )
+                                        // A shift that crossed midnight has no earlier km on today's record.
+                                        val before = if (finished.date == day.date) finished.dayKmAtStart else 0.0
+                                        // Save before closing the shift so a failure can be retried.
+                                        workRepository.saveDay(day.addShift(duration, distance, before))
+                                        shiftRepository.endShift(time, kmValue)
+                                        val pt = java.util.Locale.forLanguageTag("pt-BR")
+                                        val message = "Turno encerrado! " +
+                                            (duration?.let { String.format(pt, "%.1fh", it) } ?: "") +
+                                            (distance?.let { " • " + String.format(pt, "%.1f km", it) } ?: "")
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                        onDismiss()
+                                    } catch (error: kotlinx.coroutines.CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        errorMessage = "Não foi possível salvar o turno. Tente novamente."
+                                        saving = false
+                                    }
+                                }
                             }
-                            onDismiss()
                         }
                     )
                 }

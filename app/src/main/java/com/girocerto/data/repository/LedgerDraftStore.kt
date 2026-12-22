@@ -18,7 +18,8 @@ class LedgerDraftStore(context: Context) {
             if (key == "revision") return@mapNotNull null
             runCatching {
                 val array = JSONArray(value as String)
-                require(array.length() == FIELD_COUNT)
+                // Drafts written before a platform was added are shorter.
+                require(array.length() in MIN_FIELD_COUNT..FIELD_COUNT && (array.length() - 2) % 3 == 0)
                 key to (0 until array.length()).map { array.getString(it).take(MAX_FIELD_LENGTH) }
             }.getOrNull()
         }.toMap()
@@ -34,7 +35,9 @@ class LedgerDraftStore(context: Context) {
     }
 
     private companion object {
-        const val FIELD_COUNT = 20
+        // Day km and hours, then revenue, km and hours for each platform.
+        val FIELD_COUNT = 2 + 3 * com.girocerto.domain.model.WorkPlatform.entries.size
+        const val MIN_FIELD_COUNT = 20
         const val MAX_FIELD_LENGTH = 18
     }
 }

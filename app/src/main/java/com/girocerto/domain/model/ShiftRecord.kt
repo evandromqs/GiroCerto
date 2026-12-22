@@ -10,7 +10,9 @@ data class ShiftRecord(
     val startKm: Double? = null,
     val endTime: String? = null,
     val endKm: Double? = null,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    /** Km already recorded for the day when the shift started. */
+    val dayKmAtStart: Double = 0.0
 ) {
     val durationHours: Double? get() {
         if (endTime == null) return null
@@ -32,5 +34,10 @@ data class ShiftRecord(
     companion object {
         val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         fun currentTimeString(): String = LocalTime.now().format(timeFormatter)
+
+        /** "8:05" or "08:05" as "08:05"; null when it is not a time of day. */
+        fun normalizeTime(input: String): String? = runCatching {
+            LocalTime.parse(input.trim(), DateTimeFormatter.ofPattern("H:mm")).format(timeFormatter)
+        }.getOrNull()
     }
 }
