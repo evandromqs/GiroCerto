@@ -31,12 +31,12 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install Android SDK components
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Build debug APK
-        run: bash gradlew assembleDebug --no-daemon --no-configuration-cache
+      - name: Build test APK (app completo, sem simulador)
+        run: bash gradlew assembleCamtest --no-daemon --no-configuration-cache
       - name: Name APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/GiroCerto-teste-${GITHUB_REF_NAME//\//-}.apk"
+          cp app/build/outputs/apk/camtest/app-camtest.apk "out/GiroCerto-teste-${GITHUB_REF_NAME//\//-}.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: giro-certo-teste-apk
@@ -50,4 +50,4 @@ jobs:
           gh release delete "$tag" --cleanup-tag -y || true
           gh release create "$tag" out/*.apk --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Teste (não oficial): $GITHUB_REF_NAME" \
-            --notes "APK de teste do branch $GITHUB_REF_NAME, commit $GITHUB_SHA. Instala como app separado (Giro Certo debug), não substitui o app oficial."
+            --notes "APK de teste do branch $GITHUB_REF_NAME, commit $GITHUB_SHA. App completo, instala separado do oficial (pacote .debug) e não substitui o app oficial."

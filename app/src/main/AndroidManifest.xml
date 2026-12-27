@@ -5,6 +5,8 @@
     <!-- Only release metadata and APK downloads use the network. OCR remains local. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -74,7 +76,8 @@
         <!-- Câmera dupla (teste): também tem ícone próprio na gaveta de apps -->
         <activity
             android:name="com.girocerto.camera.DualCameraActivity"
-            android:label="GC Câmera"
+            android:label="Giro Câmera"
+            android:launchMode="singleTask"
             android:icon="@mipmap/ic_launcher"
             android:screenOrientation="portrait"
             android:exported="true"
@@ -84,6 +87,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name="com.girocerto.camera.VlogCameraService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
 
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
