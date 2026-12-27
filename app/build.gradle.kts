@@ -77,6 +77,11 @@ kotlin {
 
 dependencies {
   implementation("com.google.mlkit:text-recognition:16.0.1")
+  // Câmera dupla (teste)
+  implementation("androidx.camera:camera-core:1.4.2")
+  implementation("androidx.camera:camera-camera2:1.4.2")
+  implementation("androidx.camera:camera-lifecycle:1.4.2")
+  implementation("androidx.camera:camera-view:1.4.2")
   implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
   implementation("com.google.firebase:firebase-auth")
   implementation("androidx.credentials:credentials:1.5.0")

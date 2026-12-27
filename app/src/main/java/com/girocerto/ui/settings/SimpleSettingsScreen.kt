@@ -55,6 +55,10 @@ fun SimpleSettingsScreen(onCopilot: () -> Unit, onProfile: () -> Unit, onAdvance
         SettingsLink(Screen.COPILOT, "Copiloto e permissões", "Leitura de ofertas, janela flutuante e alertas", onCopilot)
         SettingsLink(Screen.GOALS, "Meu veículo e metas", "Contrato, combustível, custos por km e planejamento", onProfile)
         SettingsLink(Screen.SETTINGS, "Cartão e voz", "Duração, velocidade da fala e bolha flutuante", onAdvanced)
+        val cameraContext = androidx.compose.ui.platform.LocalContext.current
+        SettingsLink(Screen.COPILOT, "Câmera dupla (teste)", "Frontal e traseira juntas, com flash traseiro e flash de tela") {
+            cameraContext.startActivity(android.content.Intent(cameraContext, com.girocerto.camera.DualCameraActivity::class.java))
+        }
         AppearancePicker()
         com.girocerto.update.AppUpdateSettings()
         VersionHistorySection()
