@@ -22,11 +22,30 @@ class OfferSafetyTest {
     private val offer = RideOffer(20.0, 5.0, 15, appName = "Uber", sourcePackage = "com.ubercab.driver")
     private val analysis = RideCalculator.calculate(offer, VehicleSettings())
 
-    @Test fun rejectedOfferReturnsAfterTheWindow() {
-        val rejected = RejectedOffers()
-        rejected.add(offer, 0)
-        assertTrue(rejected.contains(offer, 119_999))
-        assertFalse(rejected.contains(offer, 120_000))
+    @Test fun closedOfferReturnsOnlyAfterLeavingTheScreen() {
+        val closed = RejectedOffers()
+        closed.add(offer, 0)
+        // Still visible in the driver app: every reading keeps it closed, for any length of time.
+        for (time in 1_000L..600_000L step 1_000L) assertTrue(closed.contains(offer, time))
+        assertTrue(closed.contains(offer, 719_999))
+        assertFalse(closed.contains(offer, 839_999))
+    }
+
+    @Test fun closedOfferIsRecognizedWhenReadersDisagreeOnDetails() {
+        val closed = RejectedOffers()
+        closed.add(offer.copy(pickupDistanceKm = 1.5, destinationAddress = "Rua A, 10"), 0)
+        assertTrue(closed.contains(offer.copy(destinationAddress = "Rua A 1O", passengerRating = 4.9), 1))
+        assertTrue(closed.contains(offer.copy(distanceKm = 6.5), 2))
+        assertTrue(closed.contains(offer.copy(durationMinutes = 0, pickupDistanceKm = 1.4), 3))
+    }
+
+    @Test fun anotherTripIsNeverHiddenByAClosedOne() {
+        val closed = RejectedOffers()
+        closed.add(offer, 0)
+        assertFalse(closed.contains(offer.copy(fare = 20.5), 1))
+        assertFalse(closed.contains(offer.copy(distanceKm = 5.3), 1))
+        assertFalse(closed.contains(offer.copy(appName = "99"), 1))
+        assertFalse(closed.contains(offer.copy(appName = "Uber Eats"), 1))
     }
 
     @Test fun nothingIsRecordedWhenTheTapFails() = runBlocking {

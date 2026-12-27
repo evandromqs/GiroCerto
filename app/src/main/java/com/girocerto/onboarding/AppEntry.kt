@@ -1,9 +1,6 @@
 package com.girocerto.onboarding
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -17,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +28,11 @@ import com.girocerto.monitoring.GiroCertoAccessibilityService
 import com.girocerto.navigation.AppNavigation
 import com.girocerto.overlay.OverlayController
 import com.girocerto.ui.components.AppText as Text
+import com.girocerto.ui.components.NeobrutalButton
+import com.girocerto.ui.components.NeobrutalCard
+import com.girocerto.ui.components.ScreenTitle
+import com.girocerto.ui.copilot.ReadingDisclosureDialog
+import com.girocerto.ui.settings.VerdictLegend
 
 @Composable
 fun AppEntry() {
@@ -63,14 +64,20 @@ fun AppEntry() {
             onSignIn = app.auth::signIn,
             onSignUp = app.auth::signUp,
             onClearError = app.auth::clearError,
+            onGuest = app.auth::signInAsGuest,
         )
         loading -> LoadingScreen()
-        profile == null || profileOwner != auth.user?.id -> com.girocerto.ui.goals.ElectricProfileScreen(onDone = {
-            val owner = auth.user?.id ?: return@ElectricProfileScreen
-            onboardingPrefs.edit().putString("profile_owner", owner).apply()
-            profileOwner = owner
-        })
-        !tutorialDone || !permissionsDone -> UnifiedOnboardingSpotlightScreen(
+        // Outside the tabs nothing else keeps this screen clear of the status bar and keyboard.
+        profile == null || profileOwner != auth.user?.id -> Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().imePadding()
+        ) {
+            com.girocerto.ui.goals.ElectricProfileScreen(onDone = {
+                val owner = auth.user?.id ?: return@ElectricProfileScreen
+                onboardingPrefs.edit().putString("profile_owner", owner).apply()
+                profileOwner = owner
+            })
+        }
+        !tutorialDone || !permissionsDone -> WelcomeScreen(
             onCompleted = {
                 onboardingPrefs.edit()
                     .putBoolean("tutorial_done", true)
@@ -95,6 +102,7 @@ private fun LoginScreen(
     onSignIn: (String, String) -> Unit,
     onSignUp: (String, String, String) -> Unit,
     onClearError: () -> Unit,
+    onGuest: () -> Unit,
 ) {
     var createAccount by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -103,7 +111,7 @@ private fun LoginScreen(
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val valid = email.contains('@') && email.substringAfter('@').contains('.') && password.length >= 8 && (!createAccount || name.trim().length >= 2)
     Box(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 28.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().imePadding().padding(horizontal = 22.dp, vertical = 28.dp),
         contentAlignment = Alignment.Center,
     ) {
         Card(
@@ -116,20 +124,17 @@ private fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
           ) {
-            Image(painterResource(R.drawable.ic_girocerto_brand), "Giro Certo", Modifier.size(96.dp))
+            Image(painterResource(R.drawable.ic_girocerto_brand), null, Modifier.size(96.dp))
             Text("Giro Certo", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Seu copiloto para escolher melhores corridas e acompanhar seus ganhos.",
+                "Saiba se a corrida compensa e quanto sobra no fim do dia.",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Text(
-                "Veja se a oferta compensa • Controle custos e metas • Trabalhe com mais segurança",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(2.dp))
+            if (com.girocerto.app.BuildConfig.DEBUG) OutlinedButton(
+                onClick = onGuest, enabled = !loading, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            ) { Text("Entrar como convidado (teste)", fontWeight = FontWeight.Bold) }
             Button(onClick = onGoogle, enabled = !loading, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Image(painterResource(R.drawable.ic_google_g), null, Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
@@ -157,7 +162,7 @@ private fun LoginScreen(
                 visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 trailingIcon = { TextButton(onClick = { passwordVisible = !passwordVisible }) { Text(if (passwordVisible) "Ocultar" else "Mostrar") } },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-                supportingText = { Text("Mínimo de 8 caracteres") }, modifier = Modifier.fillMaxWidth()
+                supportingText = { Text("Pelo menos 8 letras, números ou símbolos") }, modifier = Modifier.fillMaxWidth()
             )
             Button(
                 onClick = { if (createAccount) onSignUp(name, email, password) else onSignIn(email, password) },
@@ -168,7 +173,7 @@ private fun LoginScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
             Text(
-                "Depois, você poderá informar veículo, custos e metas para receber análises personalizadas.",
+                "Em seguida, vamos perguntar sobre seu veículo e seus custos.",
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -200,292 +205,122 @@ private fun SplashLoadingScreen() {
                     Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = alpha.value), CircleShape))
                 }
             }
-            Text("Preparando seu copiloto…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Abrindo…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable private fun LoadingScreen() = SplashLoadingScreen()
 
+/** Four short pages. Permissions are asked for, explained and never required to continue. */
 @Composable
-private fun UnifiedOnboardingSpotlightScreen(onCompleted: () -> Unit) {
+private fun WelcomeScreen(onCompleted: () -> Unit) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     val overlay = remember(refresh) { OverlayController.canDrawOverlays(context) }
     val accessibility = remember(refresh) { GiroCertoAccessibilityService.isAccessibilityEnabled(context) }
-    var currentStep by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var showDisclosure by remember { mutableStateOf(false) }
+    val lastPage = 3
+    androidx.activity.compose.BackHandler(page > 0) { page-- }
 
-    val steps = listOf(
-        SpotlightStep(
-            tag = "CÁLCULO EM TEMPO REAL",
-            title = "Avaliação Automática",
-            description = "O Giro Certo analisa valores, distância e tempo de cada oferta da Uber, 99 e iFood na hora, calculando seu lucro líquido real.",
-            iconRes = R.drawable.ic_copilot
-        ),
-        SpotlightStep(
-            tag = "SEMÁFORO DE OFERTAS",
-            title = "Semáforo Inteligente",
-            description = "Veja em 1 segundo se a corrida compensa, pede atenção ou não compensa, pelos ícones e pelas cores.",
-            iconRes = R.drawable.ic_goals
-        ),
-        SpotlightStep(
-            tag = "COMANDOS DE VOZ",
-            title = "Controle com as Mãos no Volante",
-            description = "Diga 'aceitar corrida', 'recusar', 'quanto fiz hoje' ou 'bater ponto' para pilotar sem tirar a atenção do trânsito.",
-            iconRes = R.drawable.ic_trip_clock
-        ),
-        SpotlightStep(
-            tag = "CONFIGURAÇÃO FINAL",
-            title = "Permissões Essenciais",
-            description = "Ative a sobreposição e a acessibilidade para o copiloto monitorar as corridas sobre os aplicativos de motorista.",
-            iconRes = R.drawable.ic_advanced
-        )
-    )
-
-    val step = steps[currentStep]
-
-    DisposableEffect(Unit) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refresh++
         }
-        val owner = context as? androidx.lifecycle.LifecycleOwner
-        owner?.lifecycle?.addObserver(observer)
-        onDispose { owner?.lifecycle?.removeObserver(observer) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Top Indicator
+        Text("${page + 1} de ${lastPage + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(
+            progress = { (page + 1f) / (lastPage + 1) },
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+            drawStopIndicator = {}
+        )
+        // Each page gets its own subtree: reusing nodes across pages crashed Compose.
+        key(page) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "PASSO ${currentStep + 1} DE ${steps.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (currentStep < steps.lastIndex) {
-                        TextButton(onClick = { currentStep = steps.lastIndex }) {
-                            Text("Pular", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (page) {
+                    0 -> {
+                        ScreenTitle("Saiba na hora se a corrida compensa",
+                            "Quando chega uma oferta, o Giro Certo faz a conta com os seus custos e mostra uma destas respostas:")
+                        VerdictLegend()
+                    }
+                    1 -> {
+                        ScreenTitle("No fim do dia, veja o que sobrou",
+                            "O Giro Certo desconta seus custos do que você recebeu e compara com a sua meta.")
+                        Point(R.drawable.ic_diary, "Ganhos", "Quanto entrou em cada app, por dia.")
+                        Point(R.drawable.ic_goals, "Metas", "Quanto buscar por dia, por hora e por km.")
+                        Point(R.drawable.ic_trip_clock, "Meu turno", "Horas e km contados do início ao fim do trabalho.")
+                    }
+                    2 -> {
+                        ScreenTitle("Grave seu dia sem largar o app de corrida",
+                            "A câmera fica junto do copiloto. Usar é opcional.")
+                        Point(R.drawable.ic_copilot, "Um toque para gravar", "Toque no botão flutuante e em Gravar. Faça isso com o carro parado.")
+                        Point(R.drawable.ic_camera_flip, "Frontal e traseira", "As duas no mesmo vídeo, se o celular permitir. Senão, uma de cada vez.")
+                        Point(R.drawable.ic_floating_window, "A oferta vem primeiro", "A janela da câmera se afasta quando chega uma avaliação.")
+                        Point(R.drawable.ic_info, "Avise quem está no carro", "Antes de gravar, conte ao passageiro e peça permissão. O vídeo fica só no seu celular.")
+                    }
+                    else -> {
+                        ScreenTitle("Ligue o copiloto",
+                            "São duas permissões do Android. Você pode fazer isso agora ou depois, na aba Copiloto.")
+                        PermissionStep("Ler as ofertas", "Para enxergar valor, distância e tempo.", accessibility) { showDisclosure = true }
+                        PermissionStep("Mostrar aviso na tela", "Para a avaliação aparecer por cima do app de corrida.", overlay) {
+                            context.startActivity(OverlayController.createOverlayPermissionIntent(context))
                         }
-                    }
-                }
-
-                // Progress Bar
-                LinearProgressIndicator(
-                    progress = { (currentStep + 1) / steps.size.toFloat() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // Spotlight Card (Clean, sem fundo opaco/escuro)
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Spotlight Badge Icon
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(step.iconRes),
-                            contentDescription = null,
-                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-
-                    // Step Tag Pill
-                    Box(
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = step.tag,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    Text(
-                        text = step.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Text(
-                        text = step.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // Step 4 Permissions integration inside the spotlight card
-                    if (currentStep == steps.lastIndex) {
-                        Spacer(Modifier.height(8.dp))
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            PermissionItemRow(
-                                title = "Sobrepor a outros aplicativos",
-                                subtitle = "Exibe o card de oferta na hora que toca a chamada.",
-                                granted = overlay,
-                                onAction = {
-                                    context.startActivity(OverlayController.createOverlayPermissionIntent(context))
-                                    refresh++
-                                }
-                            )
-
-                            PermissionItemRow(
-                                title = "Acessibilidade do Giro Certo",
-                                subtitle = "Lê os dados da oferta. Só toca no app de corrida quando você pedir.",
-                                granted = accessibility,
-                                onAction = {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                    refresh++
-                                }
-                            )
-                        }
+                        Text("Ganhos e Metas funcionam mesmo sem essas permissões.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+        }
+        val ready = overlay && accessibility
+        NeobrutalButton(
+            text = when {
+                page < lastPage -> "Continuar"
+                ready -> "Começar"
+                else -> "Fazer isso depois"
+            },
+            onClick = { if (page < lastPage) page++ else onCompleted() },
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (page > 0) TextButton(onClick = { page-- }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Voltar") }
+    }
+    if (showDisclosure) ReadingDisclosureDialog(onDismiss = { showDisclosure = false })
+}
 
-            Spacer(Modifier.height(32.dp))
-
-            // Action Buttons Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (currentStep > 0) {
-                    OutlinedButton(
-                        onClick = { currentStep-- },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("Voltar", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        if (currentStep < steps.lastIndex) {
-                            currentStep++
-                        } else {
-                            onCompleted()
-                        }
-                    },
-                    modifier = Modifier.weight(if (currentStep > 0) 1.5f else 1f).height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    enabled = currentStep < steps.lastIndex || (overlay && accessibility),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text(
-                        text = if (currentStep < steps.lastIndex) "Avançar" else "Concluir e Começar",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+@Composable
+private fun Point(icon: Int, title: String, body: String, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-private data class SpotlightStep(
-    val tag: String,
-    val title: String,
-    val description: String,
-    val iconRes: Int
-)
-
 @Composable
-private fun PermissionItemRow(
-    title: String,
-    subtitle: String,
-    granted: Boolean,
-    onAction: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun PermissionStep(title: String, body: String, granted: Boolean, onAllow: () -> Unit) {
+    NeobrutalCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (granted) Image(painterResource(R.drawable.ic_status_good), "Permitido", Modifier.size(32.dp))
             }
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (granted) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary,
-                    contentColor = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(if (granted) "OK" else "Ativar", fontWeight = FontWeight.Bold)
-            }
+            if (!granted) NeobrutalButton(text = "Permitir", onClick = onAllow, modifier = Modifier.fillMaxWidth())
         }
     }
 }

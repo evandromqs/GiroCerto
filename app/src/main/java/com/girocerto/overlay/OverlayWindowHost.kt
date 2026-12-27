@@ -32,6 +32,17 @@ internal class OverlayWindowHost(context: Context) {
             ).top
         } else fallback
 
+    /** Fixes a panel to the top edge. Insets are already part of [y], so the system must not add them again. */
+    fun pinToTop(params: WindowManager.LayoutParams, y: Int) {
+        params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        params.x = 0
+        params.y = y
+        if (Build.VERSION.SDK_INT >= 30) {
+            params.fitInsetsTypes = 0
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+    }
+
     fun layoutParams(
         width: Int,
         height: Int,

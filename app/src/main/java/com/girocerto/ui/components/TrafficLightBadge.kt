@@ -25,7 +25,7 @@ import com.girocerto.app.theme.YellowWarning
 import com.girocerto.domain.model.TrafficLightStatus
 
 /**
- * Decision indicator: soft tinted pill with a status dot and bold label.
+ * Decision indicator: symbol, outline and word on a soft tint.
  * The semantic status color is preserved (green/yellow/red) inside the
  * otherwise single-accent palette.
  */
@@ -36,10 +36,10 @@ fun TrafficLightBadge(
     large: Boolean = false
 ) {
     val (tint, label) = when (status) {
-        TrafficLightStatus.GREEN -> GreenPositive to "COMPENSA"
-        TrafficLightStatus.YELLOW -> YellowWarning to "ATENÇÃO"
-        TrafficLightStatus.RED -> RedAlert to "NÃO COMPENSA"
-        TrafficLightStatus.INVALID -> MaterialTheme.colorScheme.onSurfaceVariant to "SEM DADOS"
+        TrafficLightStatus.GREEN -> GreenPositive to "Compensa"
+        TrafficLightStatus.YELLOW -> YellowWarning to "Atenção"
+        TrafficLightStatus.RED -> RedAlert to "Não compensa"
+        TrafficLightStatus.INVALID -> MaterialTheme.colorScheme.onSurfaceVariant to "Sem dados"
     }
 
     val shape = RoundedCornerShape(if (large) AppSpacing.CornerCard else AppSpacing.CornerSmall)
@@ -47,7 +47,6 @@ fun TrafficLightBadge(
     Box(
         modifier = modifier
             .background(color = tint.copy(alpha = 0.12f), shape = shape)
-            .border(BorderStroke(AppSpacing.BorderThin, tint.copy(alpha = 0.32f)), shape = shape)
             .padding(
                 horizontal = if (large) 14.dp else 10.dp,
                 vertical = if (large) 8.dp else 5.dp
@@ -58,19 +57,19 @@ fun TrafficLightBadge(
         ) {
             Image(
                 painter = painterResource(when (status) {
-                    TrafficLightStatus.GREEN -> com.girocerto.app.R.drawable.ride_quality_great
-                    TrafficLightStatus.YELLOW -> com.girocerto.app.R.drawable.ride_quality_good
-                    TrafficLightStatus.RED -> com.girocerto.app.R.drawable.ride_quality_bad
-                    TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ic_quality_unknown
+                    TrafficLightStatus.GREEN -> com.girocerto.app.R.drawable.ic_status_good
+                    TrafficLightStatus.YELLOW -> com.girocerto.app.R.drawable.ic_status_attention
+                    TrafficLightStatus.RED -> com.girocerto.app.R.drawable.ic_status_bad
+                    TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ic_status_unknown
                 }),
                 contentDescription = null,
-                modifier = Modifier.size(if (large) 42.dp else 26.dp),
+                modifier = Modifier.size(if (large) 32.dp else 20.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             AppText(
                 text = label,
-                color = tint,
-                style = if (large) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold
             )
         }

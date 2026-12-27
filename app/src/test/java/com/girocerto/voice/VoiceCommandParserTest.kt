@@ -21,4 +21,12 @@ class VoiceCommandParserTest {
 
     @Test fun `does not turn unrelated speech into action`() =
         assertEquals(VoiceCommand.Unknown, VoiceCommandParser.parse("A viagem está tranquila"))
+
+    @Test fun `camera commands never confuse start with stop`() {
+        for (phrase in listOf("Gravar vídeo", "gravar viagem", "Iniciar gravação"))
+            assertEquals(phrase, VoiceCommand.StartRecording, VoiceCommandParser.parse(phrase))
+        for (phrase in listOf("Parar gravação", "Parar de gravar vídeo", "encerrar vídeo"))
+            assertEquals(phrase, VoiceCommand.StopRecording, VoiceCommandParser.parse(phrase))
+        assertEquals(VoiceCommand.StopListening, VoiceCommandParser.parse("Parar comandos"))
+    }
 }

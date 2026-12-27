@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,11 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlin.math.abs
@@ -34,7 +30,6 @@ import com.girocerto.ui.copilot.CopilotScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,9 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,11 +60,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.girocerto.app.theme.BackgroundDark
 import com.girocerto.app.theme.Motion
-import com.girocerto.app.theme.BorderDark
 import com.girocerto.app.theme.PrimaryBlue
 import com.girocerto.app.theme.SurfaceDark
 import com.girocerto.app.theme.TextPrimary
@@ -85,16 +74,10 @@ import com.girocerto.ui.history.HistoryScreen
 fun AppNavigation() {
     val context = LocalContext.current
     val app = context.applicationContext as com.girocerto.app.GiroCertoApp
-    val tutorialPrefs = remember { context.getSharedPreferences("guided_tutorial_v1", Context.MODE_PRIVATE) }
-    var tutorialStep by rememberSaveable {
-        mutableStateOf(if (!com.girocerto.app.RuntimeMode.bypassOnboarding && !tutorialPrefs.getBoolean("completed", false)) 0 else -1)
-    }
     var currentScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var navigationHistory by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var todayRequest by rememberSaveable { mutableStateOf(0) }
-    var showCopilot by rememberSaveable { mutableStateOf(false) }
     fun navigate(screen: Screen) {
-        if (screen == Screen.COPILOT) { showCopilot = true; return }
         if (currentScreen != screen) { navigationHistory = ArrayList(navigationHistory + currentScreen.name); currentScreen = screen }
     }
     var pendingOverlayAnalysis by remember { mutableStateOf<RideAnalysis?>(null) }
@@ -126,7 +109,7 @@ fun AppNavigation() {
                 com.girocerto.app.MainActivity.targetScreen.value = null
             }
             "COPILOT" -> {
-                showCopilot = true
+                navigate(Screen.COPILOT)
                 com.girocerto.app.MainActivity.targetScreen.value = null
             }
         }
@@ -150,38 +133,24 @@ fun AppNavigation() {
         navigationHistory = ArrayList(navigationHistory.dropLast(1))
     }
     BackHandler(currentScreen != Screen.HOME) { goBack() }
-    val rootTabs = listOf(Screen.HOME, Screen.DIARY, Screen.GOALS, Screen.SETTINGS)
+    val rootTabs = listOf(Screen.HOME, Screen.DIARY, Screen.COPILOT, Screen.GOALS, Screen.SETTINGS)
+    val swipeThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     var swipeDistance by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Scaffold(
         bottomBar = {
             if (currentScreen in rootTabs) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .navigationBarsPadding(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(26.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                        tonalElevation = 6.dp,
-                        shadowElevation = 14.dp,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(66.dp)
-                    ) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.navigationBarsPadding()) {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         Row(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth().height(68.dp)
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             rootTabs.forEach { screen ->
-                                val selected = currentScreen == screen ||
-                                    (screen == Screen.SETTINGS && currentScreen == Screen.ADVANCED)
+                                val selected = currentScreen == screen
                                 val tint by animateColorAsState(
                                     targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,11 +164,12 @@ fun AppNavigation() {
                                     label = "tab_container"
                                 )
 
-                                Row(
+                                // Icon above the name: five destinations fit without cutting words.
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .clip(RoundedCornerShape(14.dp))
                                         .background(container)
                                         .selectable(
                                             selected = selected,
@@ -208,27 +178,11 @@ fun AppNavigation() {
                                                 navigationHistory = arrayListOf()
                                                 currentScreen = screen
                                             }
-                                        )
-                                        .padding(horizontal = 2.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(
-                                            when (screen) {
-                                                Screen.HOME -> com.girocerto.app.R.drawable.ic_home
-                                                Screen.DIARY -> com.girocerto.app.R.drawable.ic_diary
-                                                Screen.GOALS -> com.girocerto.app.R.drawable.ic_goals
-                                                Screen.SETTINGS -> com.girocerto.app.R.drawable.ic_settings
-                                                else -> com.girocerto.app.R.drawable.ic_home
-                                            }
                                         ),
-                                        contentDescription = screen.title,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = tint
-                                    )
-                                    Spacer(Modifier.width(2.dp))
-                                    // Every destination stays labelled; the pill marks the selected one.
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    com.girocerto.ui.components.NavigationGlyph(screen, selected, tint = tint)
                                     Text(
                                         text = screen.title,
                                         color = tint,
@@ -282,7 +236,7 @@ fun AppNavigation() {
                                 onDragCancel = { swipeDistance = 0f },
                                 onDragEnd = {
                                     val index = rootTabs.indexOf(currentScreen)
-                                    if (abs(swipeDistance) > 90f) {
+                                    if (abs(swipeDistance) > swipeThreshold) {
                                         val next = if (swipeDistance < 0) index + 1 else index - 1
                                         rootTabs.getOrNull(next)?.let {
                                             navigationHistory = arrayListOf()
@@ -334,24 +288,17 @@ fun AppNavigation() {
                 )
                 Screen.PROFILE -> com.girocerto.ui.goals.ElectricProfileScreen(onDone = { todayRequest++; navigate(Screen.DIARY) })
                 Screen.SETTINGS -> com.girocerto.ui.settings.SimpleSettingsScreen(
-                    onCopilot = { navigate(Screen.COPILOT) },
-                    onProfile = { navigate(Screen.GOALS) },
-                    onAdvanced = { navigate(Screen.ADVANCED) })
-                Screen.ADVANCED -> com.girocerto.ui.settings.CardAndVoiceScreen()
+                    onHistory = { navigate(Screen.HISTORY) },
+                    onHelp = { navigate(Screen.HELP) })
+                Screen.HELP -> com.girocerto.ui.settings.HelpScreen(onCopilot = { navigate(Screen.COPILOT) })
                 Screen.GOALS -> com.girocerto.ui.goals.ElectricProfileScreen(onDone = { todayRequest++; navigate(Screen.DIARY) })
-                Screen.COPILOT -> Unit
+                Screen.COPILOT -> CopilotScreen()
             }
             }
             }
         }
     }
 
-    // Ajustes do copiloto em modal flutuante, sem trocar de tela
-    if (showCopilot) {
-        com.girocerto.ui.copilot.CopilotModal(onDismiss = { showCopilot = false })
-    }
-
-    // Modal educativo e transparente para solicitar permissão de sobreposição
     if (showShiftDialog) {
         com.girocerto.ui.home.ShiftDialog(
             shiftRepository = app.shiftRepository,
@@ -365,11 +312,11 @@ fun AppNavigation() {
             onDismissRequest = { showPermissionRationale = false; pendingOverlayAnalysis = null },
             containerColor = SurfaceDark,
             title = {
-                Text(text = "Permissão da Janela Flutuante", color = TextPrimary)
+                Text(text = "Permitir aviso na tela", color = TextPrimary)
             },
             text = {
                 Text(
-                    text = "Para exibir o semáforo e os indicadores em miniatura por cima dos aplicativos de corrida enquanto você dirige, o Android exige autorização para 'Sobrepor a outros apps'.\n\nO Giro Certo só toca em outros aplicativos quando você usa Aceitar, um comando de voz confirmado ou a recusa automática.",
+                    text = "O Android pede sua autorização para a avaliação aparecer por cima do app de corrida. Na próxima tela, procure Giro Certo e ligue a chave.",
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -383,7 +330,7 @@ fun AppNavigation() {
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = PrimaryBlue)
                 ) {
-                    Text("Autorizar nas Configurações", fontWeight = FontWeight.Bold)
+                    Text("Abrir ajustes", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -391,47 +338,10 @@ fun AppNavigation() {
                     onClick = { showPermissionRationale = false; pendingOverlayAnalysis = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = TextSecondary)
                 ) {
-                    Text("Agora Não")
+                    Text("Agora não")
                 }
             }
         )
-    }
-    if (tutorialStep >= 0) {
-        val tabs = listOf(Screen.HOME, Screen.DIARY, Screen.GOALS, Screen.SETTINGS)
-        val details = listOf(
-            "Início" to "Veja o resumo do dia, ative o copiloto e registre seu ponto.",
-            "Ganhos" to "Registre receitas, quilômetros e horas de cada aplicativo.",
-            "Metas" to "Informe veículo, custos e objetivos para avaliar cada oferta.",
-            "Ajustes" to "Personalize aparência, fonte, bolha, voz e permissões.",
-        )
-        LaunchedEffect(tutorialStep) { currentScreen = tabs[tutorialStep] }
-        Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .62f))) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(18.dp).navigationBarsPadding(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                    shadowElevation = 18.dp,
-                ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("${tutorialStep + 1} de 4 • ${details[tutorialStep].first}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        Text(details[tutorialStep].second, style = MaterialTheme.typography.bodyLarge)
-                        Text("A página explicada está aberta e destacada ao fundo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = {
-                                tutorialPrefs.edit().putBoolean("completed", true).apply(); tutorialStep = -1
-                            }) { Text("Pular") }
-                            androidx.compose.material3.Button(onClick = {
-                                if (tutorialStep < 3) tutorialStep++ else {
-                                    tutorialPrefs.edit().putBoolean("completed", true).apply(); tutorialStep = -1
-                                }
-                            }) { Text(if (tutorialStep < 3) "Próxima" else "Começar") }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -439,7 +349,8 @@ private val Screen.position: Int
     get() = when (this) {
         Screen.HOME -> 0
         Screen.DIARY -> 1
-        Screen.GOALS -> 2
-        Screen.SETTINGS -> 3
-        else -> 4
+        Screen.COPILOT -> 2
+        Screen.GOALS -> 3
+        Screen.SETTINGS -> 4
+        else -> 5
     }

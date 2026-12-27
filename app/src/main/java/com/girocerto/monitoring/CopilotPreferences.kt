@@ -25,7 +25,11 @@ data class CopilotPolicy(
     val autoSave: Boolean = false,
     val addFiveMinutes: Boolean = false,
     val autoRejectLoss: Boolean = false,
-    val restingCorner: OverlayCorner = OverlayCorner.TOP_RIGHT
+    val restingCorner: OverlayCorner = OverlayCorner.TOP_RIGHT,
+    /** Record button in the floating menu. */
+    val cameraShortcut: Boolean = true,
+    /** Outside the camera screen: small floating window, or only the notification and the bubble mark. */
+    val cameraFloating: Boolean = true
 ) {
     fun adjustedDuration(minutes: Int, packageName: String): Int {
         val supported = packageName.contains("uber") || packageName == "com.app99.driver" ||
@@ -39,7 +43,7 @@ data class CopilotPolicy(
         packageName.contains("uber") -> uber
         packageName == "com.app99.driver" || packageName.contains("taxis99") || packageName.contains("didiglobal") -> ninetyNine
         packageName.contains("ifood") -> ifood
-        packageName.contains("indriver") -> inDrive
+        packageName.contains("indriver", ignoreCase = true) -> inDrive
         packageName.contains("keeta") || packageName.contains("sankuai") || packageName.contains("meituan") -> keeta
         else -> otherApps
     }
@@ -75,10 +79,13 @@ class CopilotPreferences(private val context: Context) {
             autoSave = prefs.getBoolean("autosave", false),
             addFiveMinutes = prefs.getBoolean("add_five_minutes", false),
             autoRejectLoss = prefs.getBoolean("auto_reject_loss", false),
-            restingCorner = corner
+            restingCorner = corner,
+            cameraShortcut = prefs.getBoolean("camera_shortcut", true),
+            cameraFloating = prefs.getBoolean("camera_floating", true)
         )
     }
     fun write(policy: CopilotPolicy) {
+        val cornerChanged = read().restingCorner != policy.restingCorner
         prefs.edit().putBoolean("enabled", policy.enabled).putBoolean("uber", policy.uber)
             .putBoolean("voice_commands", policy.voiceCommandsEnabled)
             .putBoolean("99", policy.ninetyNine).putBoolean("ifood", policy.ifood)
@@ -92,7 +99,9 @@ class CopilotPreferences(private val context: Context) {
             .putBoolean("add_five_minutes", policy.addFiveMinutes)
             .putBoolean("auto_reject_loss", policy.autoRejectLoss)
             .putBoolean("notifications", policy.notifyOffers).putBoolean("autosave", policy.autoSave)
+            .putBoolean("camera_shortcut", policy.cameraShortcut).putBoolean("camera_floating", policy.cameraFloating)
             .putString("resting_corner", policy.restingCorner.name).apply()
         com.girocerto.overlay.OverlayController.syncCopilot(context)
+        if (cornerChanged) com.girocerto.overlay.OverlayController.moveToRestingCorner()
     }
 }

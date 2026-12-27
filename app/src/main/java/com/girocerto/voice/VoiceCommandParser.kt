@@ -13,6 +13,8 @@ sealed interface VoiceCommand {
     data object Help : VoiceCommand
     data class Disconnect(val app: WorkApp?) : VoiceCommand
     data class OpenNavigation(val navigator: Navigator) : VoiceCommand
+    data object StartRecording : VoiceCommand
+    data object StopRecording : VoiceCommand
     data object StopListening : VoiceCommand
     data object Unknown : VoiceCommand
 }
@@ -22,7 +24,7 @@ enum class WorkApp(val label: String, val packages: List<String>) {
     UBER("Uber", listOf("com.ubercab.driver", "com.ubermoto.driver", "com.ubereats.driver")),
     NINETY_NINE("99", listOf("com.app99.driver", "com.taxis99", "com.didiglobal.driver", "com.didiglobal.food.driver")),
     IFOOD("iFood", listOf("br.com.ifood.driver.app", "br.com.ifood.driver")),
-    INDRIVE("inDrive", listOf("sinet.startup.indriver")),
+    INDRIVE("inDrive", listOf("sinet.startup.inDriver")),
     KEETA("Keeta", listOf("com.sankuai.sailor.courier", "com.sankuai.meituan.dispatch.driver", "com.keeta.driver"));
 }
 
@@ -36,6 +38,10 @@ object VoiceCommandParser {
         if (text in setOf("cancelar", "cancela", "nao", "nao confirmar", "deixa")) return VoiceCommand.Cancel
         if (text.contains("parar comandos") || text.contains("parar de ouvir") || text.contains("desativar voz")) return VoiceCommand.StopListening
         
+        // Câmera do vlog: parar vem antes, para "parar de gravar vídeo" não começar outro
+        if (Regex("\\b(parar|para|encerrar|terminar)\\b.*\\b(gravar|gravacao|video|camera)\\b").containsMatchIn(text)) return VoiceCommand.StopRecording
+        if (Regex("\\b(gravar|filmar|iniciar gravacao|comecar gravacao)\\b").containsMatchIn(text)) return VoiceCommand.StartRecording
+
         // Comandos de navegação
         if ((text.contains("voltar") || text.contains("abrir") || text.contains("ir para")) && text.contains("waze")) return VoiceCommand.OpenNavigation(Navigator.WAZE)
         if ((text.contains("voltar") || text.contains("abrir") || text.contains("ir para")) && (text.contains("google maps") || text == "maps" || text.contains("mapa"))) return VoiceCommand.OpenNavigation(Navigator.GOOGLE_MAPS)

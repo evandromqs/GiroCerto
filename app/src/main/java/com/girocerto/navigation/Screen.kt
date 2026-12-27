@@ -6,7 +6,7 @@ package com.girocerto.navigation
 enum class Screen(val title: String) {
     HOME("Início"),
     DIARY("Ganhos"),
-    ADVANCED("Avançado"),
+    HELP("Ajuda"),
     HISTORY("Histórico"),
     PROFILE("Perfil"),
     SETTINGS("Ajustes"),

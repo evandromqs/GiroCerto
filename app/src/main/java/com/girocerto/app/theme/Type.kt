@@ -41,18 +41,18 @@ val Typography = Typography(
 
     // Titles (Card headers, modal titles, section headers)
     titleLarge = roboto(22, 28, FontWeight.Bold, 0.0),
-    titleMedium = roboto(18, 24, FontWeight.SemiBold, 0.15),
-    titleSmall = roboto(16, 22, FontWeight.SemiBold, 0.1),
+    titleMedium = roboto(18, 24, FontWeight.SemiBold, 0.0),
+    titleSmall = roboto(17, 23, FontWeight.SemiBold, 0.0),
 
     // Body (Standard reading copy, details, descriptions)
-    bodyLarge = roboto(16, 24, FontWeight.Normal, 0.5),
-    bodyMedium = roboto(14, 20, FontWeight.Normal, 0.25),
-    bodySmall = roboto(12, 16, FontWeight.Normal, 0.4),
+    bodyLarge = roboto(17, 25, FontWeight.Normal, 0.1),
+    bodyMedium = roboto(16, 23, FontWeight.Normal, 0.1),
+    bodySmall = roboto(14, 20, FontWeight.Normal, 0.1),
 
     // Labels (Button text, badges, tabs, micro copy)
-    labelLarge = roboto(14, 20, FontWeight.Medium, 0.1),
-    labelMedium = roboto(12, 16, FontWeight.Medium, 0.5),
-    labelSmall = roboto(11, 16, FontWeight.Medium, 0.5)
+    labelLarge = roboto(16, 22, FontWeight.Medium, 0.0),
+    labelMedium = roboto(14, 19, FontWeight.Medium, 0.0),
+    labelSmall = roboto(13, 18, FontWeight.Medium, 0.0)
 )
 
 fun scaledTypography(source: Typography, factor: Float): Typography {

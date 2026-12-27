@@ -139,6 +139,18 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
                 if (pkg.isBlank()) speak("Diga o nome do aplicativo que deseja desconectar")
                 else { pending = PendingAction.Disconnect(command.app, pkg); speak("Confirmar desconexão${command.app?.let { " do ${it.label}" }.orEmpty()}?") }
             }
+            VoiceCommand.StartRecording -> {
+                if (com.girocerto.camera.VlogCameraService.state.value.recording) speak("Já estou gravando")
+                else {
+                    speak("Abrindo a câmera")
+                    startActivity(com.girocerto.camera.DualCameraActivity.quickRecord(this))
+                }
+            }
+            VoiceCommand.StopRecording -> {
+                val camera = com.girocerto.camera.VlogCameraService.instance
+                if (camera == null || !com.girocerto.camera.VlogCameraService.state.value.recording) speak("Não há gravação em andamento")
+                else { camera.finishRecording(); speak("Gravação encerrada") }
+            }
             is VoiceCommand.OpenNavigation -> openNavigator(command.navigator)
             VoiceCommand.StopListening -> stopVoiceCommands()
             VoiceCommand.Cancel -> speak("Não há comando pendente")
@@ -149,7 +161,7 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
     }
 
     private fun helpText(): String = "Comandos de voz disponíveis: aceitar corrida, recusar corrida, " +
-        "quanto fiz hoje, bater ponto, abrir Waze ou Google Maps, desconectar do aplicativo, ou parar comandos."
+        "quanto fiz hoje, bater ponto, gravar vídeo, parar gravação, abrir Waze ou Google Maps, desconectar do aplicativo, ou parar comandos."
 
     private fun execute(action: PendingAction) {
         when (action) {
@@ -289,6 +301,14 @@ class VoiceCommandService : Service(), RecognitionListener, TextToSpeech.OnInitL
                 ContextCompat.startForegroundService(context, Intent(context, VoiceCommandService::class.java))
             } else _status.value = "Permita o microfone para usar comandos de voz"
         }
+        /** Brings the service back after the app or the phone restarted, if the driver left it on. */
+        fun resumeIfEnabled(context: Context) {
+            val policy = com.girocerto.monitoring.CopilotPreferences(context).read()
+            if (policy.enabled && policy.voiceCommandsEnabled && !_running.value && hasMicrophonePermission(context)) {
+                runCatching { start(context) }
+            }
+        }
+
         fun stop(context: Context) = context.startService(Intent(context, VoiceCommandService::class.java).setAction(ACTION_STOP))
     }
 }

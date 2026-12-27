@@ -6,16 +6,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 // ============================================================================
-// Official Giro Certo High-Voltage Palette:
-// Royal/Electric Blue for authority/branding, Neon Lime for high-visibility
-// financial action and Pure White for ultra-sharp legibility.
+// Giro Certo palette, documented in design/guia-visual.html.
+// Petrol is the only brand color. Green, yellow and red are reserved for the
+// verdict of a ride and for results, so a color never means two things.
+// Pairs are checked for contrast by scripts/generate-icons.mjs.
 // ============================================================================
-val BrandRoyalBlue = Color(0xFF0131CD)
-val BrandNeonLime = Color(0xFFB9FC01)
-val BrandNeonLimeDark = Color(0xFFA5E200)
-
-// Official aliases
-val BrandNavy = BrandRoyalBlue
+val BrandPetrol = Color(0xFF0B4F6C)
+val BrandSky = Color(0xFF7CC8EA)
 
 // Legacy tokens kept for unit test backward-compatibility suite
 val NeobrutalDarkBlue = Color(0xFF0B1F3A)
@@ -29,32 +26,31 @@ val NeobrutalDarkSurface = Color(0xFF102A46)
 val NeobrutalLightBlueTint = Color(0xFFE8F8F2)
 val Navy = NeobrutalDarkBlue
 
-// Compatibility aliases while call sites migrate to semantic names.
-val BrandBlue = BrandRoyalBlue
-val BrandBlueDark = BrandNeonLime
-val BrandBluePressed = BrandNeonLimeDark
-
 /** Colors shared by the Compose theme and by the floating window, which is built with Views. */
 data class GiroColors(
     val background: Color, val surface: Color, val surfaceVariant: Color, val outline: Color,
     val text: Color, val textMuted: Color,
     /** Brand color that stays legible on [surface]: progress bars and highlights. */
-    val accent: Color,
-    val positive: Color, val warning: Color, val negative: Color
+    val accent: Color, val onAccent: Color,
+    val positive: Color, val warning: Color, val negative: Color,
+    /** Text on a [positive], [warning] or [negative] fill. */
+    val onStatus: Color
 )
 
 val LightColors = GiroColors(
-    background = Color(0xFFF4F6FC), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE8EDF9),
-    outline = Color(0xFFD1DBEE), text = Color(0xFF05102E), textMuted = Color(0xFF4B5878),
-    accent = BrandRoyalBlue,
-    positive = Color(0xFF15803D), warning = Color(0xFF996B00), negative = Color(0xFFC70D2C)
+    background = Color(0xFFF2F5F7), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE3EAEE),
+    outline = Color(0xFFC3D0D8), text = Color(0xFF10202B), textMuted = Color(0xFF4A5C68),
+    accent = BrandPetrol, onAccent = Color(0xFFFFFFFF),
+    positive = Color(0xFF0C7538), warning = Color(0xFF805300), negative = Color(0xFFB3261E),
+    onStatus = Color(0xFFFFFFFF)
 )
 
 val DarkColors = GiroColors(
-    background = Color(0xFF060B18), surface = Color(0xFF0E172E), surfaceVariant = Color(0xFF162345),
-    outline = Color(0xFF203362), text = Color(0xFFFFFFFF), textMuted = Color(0xFF93A4C8),
-    accent = BrandNeonLime,
-    positive = BrandNeonLime, warning = Color(0xFFFFD233), negative = Color(0xFFFF4D6D)
+    background = Color(0xFF0B1318), surface = Color(0xFF142028), surfaceVariant = Color(0xFF20303A),
+    outline = Color(0xFF364A57), text = Color(0xFFF1F6F9), textMuted = Color(0xFFA9BAC6),
+    accent = BrandSky, onAccent = Color(0xFF06202D),
+    positive = Color(0xFF7FE3A6), warning = Color(0xFFFFC94A), negative = Color(0xFFFF9288),
+    onStatus = Color(0xFF10202B)
 )
 
 // Semantic base surfaces for contrast

@@ -38,10 +38,17 @@ import java.util.Locale
 private const val TOTAL_STEPS = 5
 private val FieldWidth = 400.dp
 
+private val Thousands = Regex("""[1-9][0-9]{0,2}(?:\.[0-9]{3})+(?:,[0-9]+)?""")
+private val PlainNumber = Regex("""[0-9]+(?:[.,][0-9]+)?""")
+
+/** Reads numbers the way Brazilians type them: "1.500" is one thousand five hundred, "1,5" is one and a half. */
 internal fun inputNumber(value: String): Double? {
     val text = value.trim().replace("\u00A0", "")
-    if (!Regex("""(?:[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+|[0-9]+(?:[.,][0-9]+)?)""").matches(text)) return null
-    val normalized = if (text.contains(',')) text.replace(".", "").replace(',', '.') else text
+    val normalized = when {
+        Thousands.matches(text) -> text.replace(".", "").replace(',', '.')
+        PlainNumber.matches(text) -> text.replace(',', '.')
+        else -> return null
+    }
     return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
@@ -67,12 +74,12 @@ fun MoneyField(
             AppText(
                 label,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = if (centerText) TextAlign.Center else TextAlign.Start
+                textAlign = if (centerText) TextAlign.Start else TextAlign.Start
             )
         },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
-            textAlign = if (centerText) TextAlign.Center else TextAlign.Start
+            textAlign = if (centerText) TextAlign.Start else TextAlign.Start
         ),
         isError = invalid,
         supportingText = if (invalid) {
@@ -80,7 +87,7 @@ fun MoneyField(
                 AppText(
                     if (wholeNumber) "Informe um número inteiro até ${maximum.toInt()}." else "Informe um valor de 0 a ${maximum.toInt()}, usando vírgula nos centavos.",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = if (centerText) TextAlign.Center else TextAlign.Start
+                    textAlign = if (centerText) TextAlign.Start else TextAlign.Start
                 )
             }
         } else null,
@@ -181,9 +188,9 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppText(
-            text = "Meu veículo e metas",
+            text = "Metas",
             modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
@@ -195,7 +202,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
             AppText(
                 text = "${profile.name}, este é o seu plano.",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -217,7 +224,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                 borderColor = MaterialTheme.colorScheme.outline,
                 borderWidth = AppSpacing.BorderAction,
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
-                text = "Editar meu perfil",
+                text = "Mudar veículo, custos ou metas",
                 leadingIcon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
@@ -247,7 +254,7 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
             AppText(
                 text = "Passo ${step + 1} de $TOTAL_STEPS • ${vehicle.label}",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium
@@ -308,40 +315,40 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                         Hint("O nome do veículo é opcional e aparece no seu plano e no histórico de fechamentos.")
                     }
                     1 -> {
-                        StepTitle("Contrato e custo por km")
-                        MoneyField("Contrato semanal (R$)", rent, { rent = it }, centerText = true)
-                        MoneyField("Valor cobrado por km (R$)", kmCost, { kmCost = it }, centerText = true)
-                        Hint("Use o valor do contrato, aluguel ou parcela. Moto própria ou carro quitado podem ficar com zero no fixo semanal.")
+                        StepTitle("Aluguel e custo por km")
+                        MoneyField("Aluguel ou parcela por semana (R$)", rent, { rent = it }, centerText = false)
+                        MoneyField("Valor que o aluguel cobra por km (R$)", kmCost, { kmCost = it }, centerText = false)
+                        Hint("Veículo próprio e quitado? Coloque zero nos dois.")
                     }
                     2 -> {
                         if (vehicle.isElectric) {
                             StepTitle("Gastos com energia")
-                            MoneyField("Energia e manutenção por km (R$)", extra, { extra = it }, centerText = true)
-                            MoneyField("Outros gastos fixos por semana (R$)", weeklyFixed, { weeklyFixed = it }, centerText = true)
+                            MoneyField("Energia e manutenção por km (R$)", extra, { extra = it }, centerText = false)
+                            MoneyField("Outros gastos fixos por semana (R$)", weeklyFixed, { weeklyFixed = it }, centerText = false)
                             Hint("Some recarga, bateria e desgaste por km. Se a energia já estiver incluída no contrato, deixe zero para não contar duas vezes.")
                         } else {
                             StepTitle("Gastos com combustível")
-                            MoneyField("Preço do combustível (R$/litro)", fuelPrice, { fuelPrice = it }, centerText = true)
-                            MoneyField("Consumo (km por litro)", fuelKm, { fuelKm = it }, maximum = 100.0, centerText = true)
-                            MoneyField("Desgaste e pedágio por km (R$)", extra, { extra = it }, centerText = true)
+                            MoneyField("Preço do combustível (R$/litro)", fuelPrice, { fuelPrice = it }, centerText = false)
+                            MoneyField("Consumo (km por litro)", fuelKm, { fuelKm = it }, maximum = 100.0, centerText = false)
+                            MoneyField("Desgaste e pedágio por km (R$)", extra, { extra = it }, centerText = false)
                             MoneyField(
                                 if (vehicle == VehicleType.CAR) "Seguro e IPVA semanal (R$)"
                                 else "Outros gastos fixos por semana (R$)",
-                                weeklyFixed, { weeklyFixed = it }, centerText = true
+                                weeklyFixed, { weeklyFixed = it }, centerText = false
                             )
                             Hint("O combustível é calculado pelo preço e pelo consumo. Manutenção, desgaste e pedágio entram no custo por km; seguro e IPVA, no fixo semanal.")
                         }
                     }
                     3 -> {
                         StepTitle("Como será sua semana?")
-                        MoneyField("Dias de trabalho na semana", days, { days = it }, maximum = 7.0, wholeNumber = true, centerText = true)
-                        MoneyField("Horas ativas por dia", hours, { hours = it }, maximum = 24.0, centerText = true)
-                        MoneyField("Km totais previstos por dia", km, { km = it }, maximum = 2000.0, centerText = true)
+                        MoneyField("Dias de trabalho na semana", days, { days = it }, maximum = 7.0, wholeNumber = true, centerText = false)
+                        MoneyField("Horas de trabalho por dia", hours, { hours = it }, maximum = 24.0, centerText = false)
+                        MoneyField("Km por dia, contando sem passageiro", km, { km = it }, maximum = 2000.0, centerText = false)
                         Hint("Inclua espera e deslocamentos. Conte cada hora e km uma só vez, mesmo com vários apps abertos.")
                     }
                     4 -> {
                         StepTitle("Quanto você quer que sobre?")
-                        MoneyField("Meta líquida por semana (R$)", goal, { goal = it }, centerText = true)
+                        MoneyField("Quanto quer que sobre por semana (R$)", goal, { goal = it }, centerText = false)
                         if (draft.valid()) ProfileProjection(draft)
                         else Hint("Informe sua meta para ver o plano.")
                     }
@@ -366,13 +373,13 @@ fun ElectricProfileScreen(onDone: () -> Unit) {
                 AppText(
                     "Preencha os campos desta etapa com valores válidos para continuar.",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
             }
             (error ?: operation.error)?.let {
-                AppText(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+                AppText(it, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.error)
             }
 
             NeobrutalButton(
@@ -442,11 +449,11 @@ private fun CenteredTextField(value: String, onChange: (String) -> Unit, label: 
             AppText(
                 label,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
         },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Start),
         shape = RoundedCornerShape(AppSpacing.CornerSmall),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -465,7 +472,7 @@ private fun StepTitle(text: String) {
     AppText(
         text,
         modifier = Modifier.fillMaxWidth(),
-        textAlign = TextAlign.Center,
+        textAlign = TextAlign.Start,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface
@@ -477,7 +484,7 @@ private fun Hint(text: String) {
     AppText(
         text,
         modifier = Modifier.fillMaxWidth(),
-        textAlign = TextAlign.Center,
+        textAlign = TextAlign.Start,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall
     )
@@ -498,23 +505,23 @@ private fun ProfileProjection(p: ElectricProfile) {
             horizontalAlignment = Alignment.Start
         ) {
             AppText(
-                "Meta de faturamento por dia",
+                "Quanto receber por dia",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium
             )
             AppText(
                 if (p.vehicleName.isNotBlank()) "${p.vehicleName} • ${p.vehicleType.label}" else p.vehicleType.label,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium
             )
             AppText(
                 Formatters.formatCurrency(p.dailyGrossGoal),
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -531,16 +538,16 @@ private fun ProfileProjection(p: ElectricProfile) {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             SummaryLine("Buscar por hora", Formatters.formatPerHour(p.targetPerHour))
             SummaryLine("Buscar por km", Formatters.formatPerKm(p.targetPerKm))
-            SummaryLine("Contrato semanal", Formatters.formatCurrency(p.weeklyRent))
-            SummaryLine("Custo variável por km", Formatters.formatPerKm(p.variablePerKm))
+            SummaryLine("Aluguel ou parcela por semana", Formatters.formatCurrency(p.weeklyRent))
+            SummaryLine("Custo por km", Formatters.formatPerKm(p.variablePerKm))
             AppText(
-                "O fixo semanal é dividido entre ${p.workDays} dias de trabalho. A meta cobre o contrato, os gastos fixos, todos os km previstos e o valor que você quer guardar. É uma projeção, não garantia de ganho.",
+                "Esse valor paga o aluguel, os gastos fixos e os km da semana, e ainda deixa o que você quer guardar. É uma previsão, não uma garantia.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             )
             AppText(
-                "O copiloto usa esses custos por km e essas metas. Os custos fixos são descontados no fechamento do dia, não em cada oferta.",
+                "O copiloto usa estes números para dizer se uma corrida compensa.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()

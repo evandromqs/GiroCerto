@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.girocerto.app.GiroCertoApp
 import com.girocerto.domain.model.RideAnalysis
 import com.girocerto.overlay.OverlayController
+import com.girocerto.overlay.RideOverlayService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,16 +63,29 @@ class GiroCertoAccessibilityService : AccessibilityService() {
         reportReader("Leitor conectado • aguardando oferta dos apps habilitados")
 
         OverlayController.connect(this)
-        readHandler.removeCallbacks(scanVisibleWindows)
-        readHandler.post(scanVisibleWindows)
+        requestScan(0L)
     }
 
-    private val readHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    // Walking another app's window can take hundreds of milliseconds. It runs on its own thread so
+    // the floating window and the app never freeze; results are handled back on the main thread.
+    private val readerThread = android.os.HandlerThread("giro-reader").apply { start() }
+    private val readHandler = android.os.Handler(readerThread.looper)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var closed = false
+    @Volatile private var lastScan = 0L
+
+    /** Window events come in bursts: they share one scan instead of queueing many. */
+    private fun requestScan(delay: Long) {
+        val wait = (MIN_SCAN_INTERVAL_MILLIS - (android.os.SystemClock.elapsedRealtime() - lastScan)).coerceAtLeast(0L)
+        readHandler.removeCallbacks(scanVisibleWindows)
+        readHandler.postDelayed(scanVisibleWindows, maxOf(delay, wait))
+    }
     private var retryRead: Runnable? = null
     private val scanVisibleWindows = object : Runnable {
         override fun run() {
             try {
-                OverlayController.syncCopilot(this@GiroCertoAccessibilityService)
+                lastScan = android.os.SystemClock.elapsedRealtime()
+                mainHandler.post { if (!closed) OverlayController.syncCopilot(this@GiroCertoAccessibilityService) }
                 val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                 val lock = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
                 if (power.isInteractive && !lock.isKeyguardLocked && CopilotPreferences(this@GiroCertoAccessibilityService).read().enabled) {
@@ -91,7 +105,10 @@ class GiroCertoAccessibilityService : AccessibilityService() {
                 recordFailure("Observação de janelas", error)
                 reportReader("Janela temporariamente indisponível; tentando novamente")
             }
-            finally { readHandler.postDelayed(this, scanDelay) }
+            finally {
+                readHandler.removeCallbacks(this)
+                if (!closed) readHandler.postDelayed(this, scanDelay)
+            }
         }
     }
     private val lastEventReads = mutableMapOf<String, Long>()
@@ -113,8 +130,7 @@ class GiroCertoAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            readHandler.removeCallbacks(scanVisibleWindows)
-            readHandler.post(scanVisibleWindows)
+            requestScan(0L)
         }
         val packageName = event.packageName?.toString() ?: return
         if (!TARGET_PACKAGES.contains(packageName)) return
@@ -125,19 +141,24 @@ class GiroCertoAccessibilityService : AccessibilityService() {
         }
         if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             readNotificationOffer(event, packageName)
-            readHandler.removeCallbacks(scanVisibleWindows)
-            readHandler.postDelayed(scanVisibleWindows, 100L)
+            requestScan(100L)
             return
         }
         if (ocrDelegate.isInitialized() && event.eventType in listOf(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED)) ocrDelegate.value.invalidate(packageName)
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - (lastEventReads[packageName] ?: -500L) < 400L) return
         lastEventReads[packageName] = now
-        retryRead?.let { readHandler.removeCallbacks(it) }
         // Content can arrive in several frames; retry a bounded read, without
         // retaining AccessibilityEvent or mixing text from different offers.
         val windowId = event.windowId
-        if (!readOfferWindow(packageName, windowId, eventRoot(event, packageName))) {
+        val source = eventSource(event)
+        readHandler.post { readEvent(packageName, windowId, source) }
+    }
+
+    private fun readEvent(packageName: String, windowId: Int, source: AccessibilityNodeInfo?) {
+        if (closed) return
+        retryRead?.let { readHandler.removeCallbacks(it) }
+        if (!readOfferWindow(packageName, windowId, source?.let { eventRoot(it, packageName) })) {
             val firstRetry = Runnable {
                 if (!readOfferWindow(packageName, windowId)) {
                     val secondRetry = Runnable { readOfferWindow(packageName, windowId) }
@@ -183,8 +204,11 @@ class GiroCertoAccessibilityService : AccessibilityService() {
 
     // Some floating windows expose their event source before appearing in getWindows().
     // Use only this event's own package; never retain nodes across asynchronous retries.
-    private fun eventRoot(event: AccessibilityEvent, packageName: String): AccessibilityNodeInfo? {
-        return try { detector.eventRoot(event, packageName) } catch (error: Exception) {
+    private fun eventSource(event: AccessibilityEvent): AccessibilityNodeInfo? =
+        try { event.source } catch (error: Exception) { recordFailure("Origem do evento", error); null }
+
+    private fun eventRoot(source: AccessibilityNodeInfo, packageName: String): AccessibilityNodeInfo? {
+        return try { detector.rootOf(source, packageName) } catch (error: Exception) {
             recordFailure("Origem do evento", error)
             null
         }
@@ -249,8 +273,11 @@ class GiroCertoAccessibilityService : AccessibilityService() {
                     reportReader("Valores lidos, mas sem confirmação de uma oferta na tela")
                     continue
                 }
-                if (ocrDelegate.isInitialized()) ocrDelegate.value.invalidate(packageName)
-                acceptParsedOffer(parsed, packageName)
+                mainHandler.post {
+                    if (closed) return@post
+                    if (ocrDelegate.isInitialized()) ocrDelegate.value.invalidate(packageName)
+                    acceptParsedOffer(parsed, packageName)
+                }
                 return true
             }
             readImageFallback(packageName, windowId)
@@ -266,6 +293,10 @@ class GiroCertoAccessibilityService : AccessibilityService() {
     }
 
     private fun readImageFallback(packageName: String, windowId: Int) {
+        mainHandler.post { if (!closed) readImage(packageName, windowId) }
+    }
+
+    private fun readImage(packageName: String, windowId: Int) {
         try {
             if (CopilotPreferences(this).read().ocrEnabled) ocrDelegate.value.read(packageName, windowId)
             else reportReader("Oferta sem dados suficientes pelo texto. Ative Leitura local de imagem (OCR) no Copiloto para tentar ler o popup.")
@@ -277,10 +308,16 @@ class GiroCertoAccessibilityService : AccessibilityService() {
 
     private fun acceptParsedOffer(parsed: OfferReaderResult, packageName: String) {
         if (!CopilotPreferences(this).read().monitors(packageName)) return
-        if (!deliveryGate.accepts(packageName, parsed, android.os.SystemClock.elapsedRealtime())) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        // Checked on every reading: while the driver app shows an offer already closed, it stays closed.
+        if (parsed.isComplete && RideOverlayService.rejectedOffers.contains(parsed.signature(), now)) return
+        if (!deliveryGate.accepts(packageName, parsed, now)) return
         reportReader("${parsed.appName}: oferta lida; calculando ganhos")
         processOffer(parsed, packageName)
     }
+
+    private fun OfferReaderResult.signature() =
+        com.girocerto.overlay.OfferSignature.of(appName, fare ?: 0.0, distanceKm ?: 0.0, pickupDistanceKm ?: 0.0)
 
     private fun processOffer(result: OfferReaderResult, packageName: String) {
         analysisCoordinator.process(result, packageName)
@@ -304,9 +341,10 @@ class GiroCertoAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        readHandler.removeCallbacks(scanVisibleWindows)
+        closed = true
+        readHandler.removeCallbacksAndMessages(null)
+        readerThread.quitSafely()
         OverlayController.disconnect()
-        retryRead?.let { readHandler.removeCallbacks(it) }
         serviceScope.cancel()
         _isServiceRunning.value = false
         serviceInstance = null
@@ -336,6 +374,7 @@ class GiroCertoAccessibilityService : AccessibilityService() {
         fun currentOfferPackage(): String = currentOffer()?.offer?.sourcePackage.orEmpty()
 
         private const val OFFER_VALID_MS = 30_000L
+        private const val MIN_SCAN_INTERVAL_MILLIS = 300L
         @Volatile private var lastAnalyzedAt = 0L
 
         // Aplicativos suportados para leitura de ofertas
@@ -353,7 +392,7 @@ class GiroCertoAccessibilityService : AccessibilityService() {
             "br.com.ifood.driver.app",
             "br.com.ifood.driver",
             // inDrive
-            "sinet.startup.indriver",
+            "sinet.startup.inDriver",
             // Keeta e rede DiDi/Meituan
             "com.sankuai.meituan.dispatch.driver",
             "com.keeta.driver",

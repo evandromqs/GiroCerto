@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.35",
+    "changes": [
+      "Câmera no Copiloto: grave a frontal e a traseira no mesmo vídeo, se o celular permitir, pelo botão flutuante, por voz ou pela aba Copiloto.",
+      "A gravação continua em uma janela pequena ou em segundo plano, e é salva se faltar espaço ou se o celular esquentar demais.",
+      "Oferta fechada não volta mais enquanto continuar na tela do app de corrida.",
+      "Aviso da oferta 20% menor e fixo no topo da tela.",
+      "Menos travamentos e menos gasto de bateria na leitura das ofertas.",
+      "Visual novo, textos mais simples, tela de ajuda e correção do fechamento nas telas de boas-vindas."
+    ]
+  },
+  {
     "version": "1.0.34",
     "changes": [
       "Correção do fechamento ao abrir a janela flutuante e das ofertas recusadas, que agora voltam a aparecer depois de 2 minutos.",

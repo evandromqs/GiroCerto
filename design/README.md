@@ -1,3 +1,12 @@
+# Identidade atual (substitui as cores e a navegação das versões abaixo)
+
+- Guia visual completo: `guia-visual.html`. Ícones e marca saem de um só lugar: `node scripts/generate-icons.mjs`. Não edite os `ic_*.xml` à mão.
+- Cor da marca: petróleo #0B4F6C no tema claro e azul-céu #7CC8EA no escuro. Verde, amarelo e vermelho são só para a avaliação da oferta.
+- Toda avaliação tem símbolo e palavra, nunca só a cor: Compensa, Atenção, Não compensa, Sem dados.
+- Barra inferior com cinco abas: Início, Ganhos, Copiloto, Metas e Ajustes. Ícone em cima do nome.
+- Copiloto mostra a situação e um único próximo passo. O que é avançado fica em "Mais opções".
+- Texto: frase curta, palavra do dia a dia, alinhado à esquerda. Diga "o que sobrou", não "saldo líquido".
+- Permissões são explicadas antes de abrir os ajustes do Android e nunca impedem o uso de Ganhos e Metas.
 # Giro Certo 1.0.21 — paleta única e superfícies planas
 
 - Uma única cor de marca: azul royal #1D4ED8 no tema claro; #7BA7FF no escuro para manter contraste. Secondary e tertiary espelham a primária — não há mais azul-claro secundário.

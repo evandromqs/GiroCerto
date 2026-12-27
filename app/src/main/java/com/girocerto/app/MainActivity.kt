@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.girocerto.overlay.OverlayController.syncCopilot(this)
+        // Android only lets the microphone service start while the app is visible.
+        com.girocerto.voice.VoiceCommandService.resumeIfEnabled(this)
         GiroCertoApp.instance.appUpdates.onResume()
         GiroCertoApp.instance.appUpdates.check()
     }

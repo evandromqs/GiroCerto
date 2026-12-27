@@ -77,6 +77,13 @@ kotlin {
 
 dependencies {
   implementation("com.google.mlkit:text-recognition:16.0.1")
+  // Câmera do copiloto
+  implementation("androidx.camera:camera-core:1.5.0")
+  implementation("androidx.camera:camera-camera2:1.5.0")
+  implementation("androidx.camera:camera-lifecycle:1.5.0")
+  implementation("androidx.camera:camera-video:1.5.0")
+  implementation("androidx.camera:camera-view:1.5.0")
+  implementation("androidx.lifecycle:lifecycle-service:2.10.0")
   implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
   implementation("com.google.firebase:firebase-auth")
   implementation("androidx.credentials:credentials:1.5.0")

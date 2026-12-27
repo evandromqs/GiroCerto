@@ -86,7 +86,7 @@ fun DataExportSection() {
                 Text(
                     text = "Restaurar backup?",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -180,9 +180,9 @@ fun DataExportSection() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "Dados e backup",
+                "Seus dados",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -200,7 +200,7 @@ fun DataExportSection() {
             ) {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Exportar meus ganhos", fontWeight = FontWeight.Bold)
+                Text("Baixar planilha de ganhos", fontWeight = FontWeight.Bold)
             }
             TactileButton(
                 onClick = { backup.launch("GiroCerto-backup.json") },
@@ -216,7 +216,7 @@ fun DataExportSection() {
             ) {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Exportar backup completo", fontWeight = FontWeight.Bold)
+                Text("Baixar cópia de segurança", fontWeight = FontWeight.Bold)
             }
             TactileButton(
                 onClick = { restore.launch(arrayOf("application/json", "text/plain")) },
@@ -232,20 +232,25 @@ fun DataExportSection() {
             ) {
                 Icon(painterResource(R.drawable.ic_upload), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Restaurar backup", fontWeight = FontWeight.Bold)
+                Text("Recuperar de um arquivo", fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             Text(
-                "Proteção em nuvem",
+                "Backup em nuvem",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
             Text(
+                "Seu perfil, seus dias e as ofertas salvas, com endereços, são enviados sozinhos. Para recuperar tudo em outro celular, você vai precisar do código abaixo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
                 cloudStatus,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.bodySmall,
             )
             TactileButton(
@@ -274,8 +279,8 @@ fun DataExportSection() {
                 ),
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
                 border = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline),
-            ) { Text("Sincronizar agora", fontWeight = FontWeight.Bold) }
-            TextButton(onClick = { showCloudRestore = true }) { Text("Restaurar usando código") }
+            ) { Text("Enviar backup agora", fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { showCloudRestore = true }) { Text("Recuperar com um código") }
             message?.let {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

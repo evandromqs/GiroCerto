@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -27,7 +28,7 @@ import com.girocerto.ui.components.NavigationGlyph
 import com.girocerto.ui.components.NeobrutalCard
 
 @Composable
-fun SimpleSettingsScreen(onCopilot: () -> Unit, onProfile: () -> Unit, onAdvanced: () -> Unit) {
+fun SimpleSettingsScreen(onHistory: () -> Unit, onHelp: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -37,123 +38,45 @@ fun SimpleSettingsScreen(onCopilot: () -> Unit, onProfile: () -> Unit, onAdvance
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Section),
         horizontalAlignment = Alignment.Start
     ) {
-        AppText(
-            text = "Ajustes",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        AppText(
-            text = "O essencial para trabalhar do seu jeito.",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SettingsLink(Screen.COPILOT, "Copiloto e permissões", "Leitura de ofertas, janela flutuante e alertas", onCopilot)
-        SettingsLink(Screen.GOALS, "Meu veículo e metas", "Contrato, combustível, custos por km e planejamento", onProfile)
-        SettingsLink(Screen.SETTINGS, "Cartão e voz", "Duração, velocidade da fala e bolha flutuante", onAdvanced)
+        com.girocerto.ui.components.ScreenTitle("Ajustes")
+        SettingsLink(Screen.HELP, "Como usar o Giro Certo", "O que cada aviso e cada número quer dizer", onHelp)
+        SettingsLink(Screen.HISTORY, "Ofertas avaliadas", "As ofertas que você salvou ou aceitou", onHistory)
         AppearancePicker()
+        DataExportSection()
+        AccountSection()
         com.girocerto.update.AppUpdateSettings()
         VersionHistorySection()
-        DataExportSection()
-        AppText(
-            text = "Seu perfil, os fechamentos e o histórico de ofertas salvas, inclusive endereços, são enviados automaticamente ao backup em nuvem do Giro Certo. A leitura de ofertas não registra ganhos realizados automaticamente.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
 @Composable
-fun CardAndVoiceScreen() {
-    val repository = com.girocerto.app.GiroCertoApp.instance.settingsRepository
-    val settings by repository.settings.collectAsStateWithLifecycle()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(AppSpacing.Screen),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Section),
-        horizontalAlignment = Alignment.Start
-    ) {
-        AppText(
-            text = "Cartão e voz",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        NeobrutalCard(
-            modifier = Modifier.fillMaxWidth(),
-            backgroundColor = MaterialTheme.colorScheme.surface,
-            borderColor = MaterialTheme.colorScheme.outline,
-            borderWidth = AppSpacing.BorderThick,
-            shape = RoundedCornerShape(AppSpacing.CornerCard)
-        ) {
-            Column(
-                modifier = Modifier.padding(AppSpacing.Content),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AppText("Aviso por Voz", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    AppText("Ouvir análise das ofertas", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                    Switch(checked = settings.isVoiceEnabled, onCheckedChange = { repository.updateSettings(settings.copy(isVoiceEnabled = it)) })
-                }
-                AppText("Velocidade da voz: %.1fx".format(settings.speechRate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Slider(
-                    value = settings.speechRate,
-                    onValueChange = { repository.updateSettings(settings.copy(speechRate = it)) },
-                    valueRange = 0.5f..2f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                    )
-                )
-            }
+private fun AccountSection() {
+    val auth = com.girocerto.app.GiroCertoApp.instance.auth
+    val state by auth.state.collectAsStateWithLifecycle()
+    val user = state.user ?: return
+    var confirming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    com.girocerto.ui.components.SectionCard("Sua conta", icon = com.girocerto.app.R.drawable.ic_profile) {
+        Column {
+            AppText(user.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            AppText(user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-
-        NeobrutalCard(
+        com.girocerto.ui.components.NeobrutalButton(
+            text = "Sair da conta",
+            onClick = { confirming = true },
             modifier = Modifier.fillMaxWidth(),
-            backgroundColor = MaterialTheme.colorScheme.surface,
-            borderColor = MaterialTheme.colorScheme.outline,
-            borderWidth = AppSpacing.BorderThick,
-            shape = RoundedCornerShape(AppSpacing.CornerCard)
-        ) {
-            Column(
-                modifier = Modifier.padding(AppSpacing.Content),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AppText("Duração do Cartão", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                AppText("Tempo de cada oferta na tela", style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(15, 30).forEach { seconds ->
-                        FilterChip(selected = settings.cardDurationSeconds == seconds,
-                            onClick = { repository.updateSettings(settings.copy(cardDurationSeconds = seconds)) },
-                            label = { AppText("${seconds}s") })
-                    }
-                }
-            }
-        }
-
-        AppText(
-            text = "Com o copiloto ativo, o cartão volta à bolha ao fechar. Arraste a bolha até a lixeira para ocultar a janela; para voltar, use Mostrar botão flutuante no Copiloto.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        AppText(
-            text = "Alterações salvas automaticamente. Para mudar os custos do veículo e os valores do semáforo, abra Metas.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_logout), null) }
         )
     }
+    if (confirming) AlertDialog(
+        onDismissRequest = { confirming = false },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { AppText("Sair da conta?", style = MaterialTheme.typography.titleLarge) },
+        text = { AppText("Seus ganhos continuam guardados neste celular. Quem entrar com outra conta neste aparelho também poderá ver esses dados.") },
+        confirmButton = { TextButton(onClick = { confirming = false; auth.signOut() }) { AppText("Sair", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirming = false }) { AppText("Cancelar") } }
+    )
 }
 
 @Composable
@@ -188,6 +111,7 @@ private fun SettingsLink(icon: Screen, title: String, subtitle: String, action: 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearancePicker() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -205,12 +129,12 @@ private fun AppearancePicker() {
         Column(
             modifier = Modifier.fillMaxWidth().padding(AppSpacing.Content),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.Start
         ) {
             AppText(
                 "Aparência",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -235,29 +159,29 @@ private fun AppearancePicker() {
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            AppText("Tamanho da fonte", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AppText("Tamanho das letras", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FontScale.entries.forEach { option ->
                     FilterChip(
                         selected = fontScale == option,
                         onClick = { com.girocerto.app.theme.AppearancePreferences.setFontScale(context, option) },
                         label = { AppText(option.label, maxLines = 1) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.heightIn(min = AppSpacing.MinTouchTarget),
                     )
                 }
             }
-            AppText("Ícone flutuante", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AppText("Tamanho do botão flutuante", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FloatingIconSize.entries.forEach { option ->
                     FilterChip(
                         selected = bubbleSize == option,
                         onClick = { com.girocerto.app.theme.AppearancePreferences.setBubbleSize(context, option) },
                         label = { AppText(option.label, maxLines = 1) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.heightIn(min = AppSpacing.MinTouchTarget),
                     )
                 }
             }
-            AppText("Opacidade da bolha: ${(bubbleOpacity * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+            AppText("Transparência do botão flutuante: ${100 - (bubbleOpacity * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
             Slider(
                 value = bubbleOpacity,
                 onValueChange = { com.girocerto.app.theme.AppearancePreferences.setBubbleOpacity(context, it) },

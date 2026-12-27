@@ -37,7 +37,6 @@ import com.girocerto.ui.components.TrafficLightBadge
 import com.girocerto.ui.components.rememberCurrentDay
 import com.girocerto.ui.goals.MoneyField
 import com.girocerto.ui.goals.SummaryLine
-import com.girocerto.ui.goals.inputNumber
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,49 +71,9 @@ fun WorkDashboard(
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Section),
         horizontalAlignment = Alignment.Start
     ) {
-        AppText(
-            text = "Giro Certo",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        AppText(
-            text = profile?.let { "Olá, ${it.name}. Vamos fechar seu dia?" } ?: "Seu trabalho, suas metas, tudo em um lugar.",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        val context = LocalContext.current
-        val policy = com.girocerto.monitoring.CopilotPreferences(context).read()
+        com.girocerto.ui.components.ScreenTitle(profile?.let { "Olá, ${it.name}" } ?: "Olá!")
         val currentShift by shiftRepository.currentShift.collectAsStateWithLifecycle()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NeobrutalButton(
-                text = if (running && policy.enabled) "Copiloto" else "Ativar",
-                modifier = Modifier.weight(1f),
-                leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_copilot), null, tint = MaterialTheme.colorScheme.onPrimary) },
-                onClick = {
-                    if (GiroCertoAccessibilityService.isAccessibilityEnabled(context) && com.girocerto.overlay.OverlayController.canDrawOverlays(context)) {
-                        val preferences = com.girocerto.monitoring.CopilotPreferences(context)
-                        preferences.write(preferences.read().copy(enabled = true))
-                        com.girocerto.overlay.OverlayController.restore(context)
-                        com.girocerto.overlay.OverlayController.startFloatingBubble(context)
-                    } else onCopilot()
-                }
-            )
-            NeobrutalButton(
-                text = if (currentShift?.isActive == true) "Ponto (${currentShift?.startTime})" else "Registrar Ponto",
-                modifier = Modifier.weight(1.2f),
-                leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trip_clock), null, tint = MaterialTheme.colorScheme.onPrimary) },
-                onClick = onShift
-            )
-        }
+        CopilotSummary(running, onCopilot)
 
         if (loading) {
             DashboardSkeleton()
@@ -134,13 +93,13 @@ fun WorkDashboard(
                     AppText(
                         text = "Comece pelo seu veículo",
                         modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     AppText(
-                        text = "Responda cinco passos rápidos. O Giro Certo calcula quanto buscar por dia, hora e km.",
+                        text = "São cinco perguntas. Com elas, o Giro Certo calcula quanto você precisa buscar por dia, por hora e por km.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -171,24 +130,14 @@ fun WorkDashboard(
                     val goal = today?.grossGoal ?: profile?.dailyGrossGoal ?: 0.0
                     val gap = today?.let { it.revenue - goal }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppText(
-                            text = "Hoje • ${currentDay.format(dayFormat)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (gap != null) {
-                            val status = if (gap >= 0) TrafficLightStatus.GREEN else if (goal > 0 && gap >= -goal * 0.15) TrafficLightStatus.YELLOW else TrafficLightStatus.RED
-                            TrafficLightBadge(status = status)
-                        }
-                    }
+                    AppText(
+                        text = "Hoje, ${currentDay.format(dayFormat)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
 
                     AppText(
-                        text = if (today == null) "Dia ainda não registrado" else Formatters.formatCurrency(today.net),
+                        text = if (today == null) "Nenhum ganho registrado" else Formatters.formatCurrency(kotlin.math.abs(today.net)),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -196,14 +145,14 @@ fun WorkDashboard(
 
                     if (today != null) {
                         AppText(
-                            text = "Saldo após os custos cadastrados",
+                            text = if (today.net < 0) "Faltou para cobrir os custos" else "Sobrou depois dos custos",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        SummaryLine("Recebido nos apps", Formatters.formatCurrency(today.revenue))
+                        SummaryLine("Você recebeu", Formatters.formatCurrency(today.revenue))
                         SummaryLine("Custos do dia", Formatters.formatCurrency(today.cost))
                     }
-                    SummaryLine("Meta bruta do dia", Formatters.formatCurrency(goal))
+                    SummaryLine("Meta para receber hoje", Formatters.formatCurrency(goal))
 
                     if (gap != null && goal > 0) {
                         LinearProgressIndicator(
@@ -242,20 +191,17 @@ fun WorkDashboard(
             }
         }
 
-        loadError?.let { AppText(it, color = MaterialTheme.colorScheme.error) }
-        profile?.let { WeeklySummary(currentDay, days, it) }
-
         NeobrutalButton(
-            onClick = onCopilot,
+            text = currentShift?.takeIf { it.isActive }?.let { "Encerrar turno das ${it.startTime}" } ?: "Iniciar meu turno",
+            onClick = onShift,
             modifier = Modifier.fillMaxWidth(),
             backgroundColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             borderColor = MaterialTheme.colorScheme.outline,
-            borderWidth = AppSpacing.BorderAction,
-            shape = RoundedCornerShape(AppSpacing.CornerButton),
-            text = "Ajustes do copiloto",
-            leadingIcon = { NavigationGlyph(Screen.COPILOT, true) }
+            leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_trip_clock), null) }
         )
+        loadError?.let { AppText(it, color = MaterialTheme.colorScheme.error) }
+        profile?.let { WeeklySummary(currentDay, days, it) }
 
         NeobrutalButton(
             onClick = onOffers,
@@ -265,7 +211,7 @@ fun WorkDashboard(
             borderColor = MaterialTheme.colorScheme.outline,
             borderWidth = AppSpacing.BorderAction,
             shape = RoundedCornerShape(AppSpacing.CornerButton),
-            text = "Ver ofertas analisadas",
+            text = "Ver ofertas avaliadas",
             leadingIcon = { NavigationGlyph(Screen.HISTORY, true) }
         )
 
@@ -282,9 +228,9 @@ fun WorkDashboard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AppText(
-                        text = "Últimos fechamentos",
+                        text = "Últimos dias",
                         modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -295,12 +241,44 @@ fun WorkDashboard(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     AppText(
-                        text = "Ganhos informados por você. Ofertas analisadas não entram no saldo.",
+                        text = "Aqui entram os ganhos que você registrou e as corridas aceitas pelo Giro Certo. Ofertas só avaliadas não entram.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+        }
+    }
+}
+
+/** One line with the copilot state; tapping it opens the Copiloto tab, where any problem is solved. */
+@Composable
+private fun CopilotSummary(running: Boolean, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val hidden by com.girocerto.overlay.OverlayController.isHidden.collectAsStateWithLifecycle()
+    var refresh by remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { refresh++; onPauseOrDispose {} }
+    val (icon, text) = remember(refresh, running, hidden) {
+        when {
+            !com.girocerto.monitoring.CopilotPreferences(context).read().enabled ->
+                com.girocerto.app.R.drawable.ic_status_unknown to "Copiloto pausado"
+            !GiroCertoAccessibilityService.isAccessibilityEnabled(context) ||
+                !com.girocerto.overlay.OverlayController.canDrawOverlays(context) || hidden ->
+                com.girocerto.app.R.drawable.ic_status_attention to "Copiloto precisa de um ajuste"
+            else -> com.girocerto.app.R.drawable.ic_status_good to "Copiloto pronto"
+        }
+    }
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppSpacing.CornerCard),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(Modifier.padding(AppSpacing.Content), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(androidx.compose.ui.res.painterResource(icon), null, Modifier.size(28.dp), tint = androidx.compose.ui.graphics.Color.Unspecified)
+            AppText(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_chevron_right), null)
         }
     }
 }
@@ -393,13 +371,13 @@ fun WorkDiaryScreen(
                 AppText(
                     text = "Meus ganhos",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 AppText(
-                    text = "Informe o que recebeu em cada app após as taxas da plataforma.",
+                    text = "Anote o que cada app pagou, já sem as taxas.",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -445,7 +423,7 @@ fun WorkDiaryScreen(
                             .clip(RoundedCornerShape(AppSpacing.CornerSmall))
                     )
                 } else if (profile == null) {
-                    AppText("Cadastre os custos do seu veículo antes do primeiro fechamento.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppText("Primeiro, informe os custos do seu veículo. Assim dá para calcular o que sobra.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     NeobrutalButton(
                         onClick = onProfile,
                         text = "Criar perfil",
@@ -463,14 +441,14 @@ fun WorkDiaryScreen(
                     }
                 }
                 AppText(
-                    text = "Dias registrados",
+                    text = "Dias anteriores",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                if (days.isEmpty()) AppText("Seus fechamentos aparecerão aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (days.isEmpty()) AppText("Os dias que você salvar aparecem aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 profile?.let { WeeklySummary(date, days, it) }
             }
         }
@@ -503,20 +481,14 @@ private fun DayEditor(
     viewModel: LedgerViewModel,
     repo: WorkLedgerRepository
 ) {
-    val cached = viewModel.draft(date)
-    val cachedPlatformCount = cached?.let { (it.size - 2).takeIf { fields -> fields >= 0 && fields % 3 == 0 }?.div(3) } ?: 0
-    fun cachedPlatformField(group: Int, index: Int): String? = cached
-        ?.takeIf { index < cachedPlatformCount }
-        ?.getOrNull(2 + group * cachedPlatformCount + index)
-    var km by rememberSaveable { mutableStateOf(cached?.get(0) ?: existing?.totalKm?.toString() ?: "") }
-    var hours by rememberSaveable { mutableStateOf(cached?.get(1) ?: existing?.activeHours?.toString() ?: "") }
-    var revenueFields by rememberSaveable { mutableStateOf(ArrayList(WorkPlatform.entries.mapIndexed { i, p -> cachedPlatformField(0, i) ?: existing?.entries?.find { it.platform == p }?.revenue?.toString() ?: "0" })) }
-    var kmFields by rememberSaveable { mutableStateOf(ArrayList(WorkPlatform.entries.mapIndexed { i, p -> cachedPlatformField(1, i) ?: existing?.entries?.find { it.platform == p }?.km?.toString() ?: "0" })) }
-    var hourFields by rememberSaveable { mutableStateOf(ArrayList(WorkPlatform.entries.mapIndexed { i, p -> cachedPlatformField(2, i) ?: existing?.entries?.find { it.platform == p }?.hours?.toString() ?: "0" })) }
+    // Totals can change while this form is open: an accepted ride or a finished shift updates the day.
+    val stored = remember(existing) { DayFields.stored(existing) }
+    var edits by rememberSaveable { mutableStateOf(ArrayList(DayFields.restore(viewModel.draft(date)))) }
+    fun field(index: Int) = DayFields.text(edits, stored, index)
+    fun number(index: Int) = DayFields.number(edits, stored, index)
 
-    LaunchedEffect(km, hours, revenueFields, kmFields, hourFields) {
-        viewModel.cacheDraft(date, listOf(km, hours) + revenueFields + kmFields + hourFields)
-    }
+    LaunchedEffect(stored) { edits = ArrayList(DayFields.settle(edits, stored)) }
+    LaunchedEffect(edits) { viewModel.cacheDraft(date, edits) }
 
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val operation by viewModel.operation.collectAsStateWithLifecycle()
@@ -524,26 +496,27 @@ private fun DayEditor(
     var message by remember { mutableStateOf<String?>(null) }
     var deletePrompt by remember { mutableStateOf(false) }
     val selectedPlatforms by repo.selectedPlatforms.collectAsStateWithLifecycle()
-    val allEntries = WorkPlatform.entries.mapIndexed { i, p -> PlatformWork(p, inputNumber(revenueFields[i]) ?: -1.0, inputNumber(kmFields[i]) ?: -1.0, inputNumber(hourFields[i]) ?: -1.0) }
+    val allEntries = WorkPlatform.entries.mapIndexed { i, p -> PlatformWork(p, number(2 + i), number(2 + DayFields.platformCount + i), number(2 + 2 * DayFields.platformCount + i)) }
+    fun edit(index: Int, value: String) { edits = ArrayList(edits).apply { set(index, value) }; message = null }
     val visiblePlatforms = platformsForDay(selectedPlatforms, allEntries)
     val entries = allEntries.filter { it.platform in visiblePlatforms }
     val draft = WorkDay(
-        date, entries, inputNumber(km) ?: -1.0, inputNumber(hours) ?: -1.0,
+        date, entries, number(0), number(1),
         existing?.fixedCost ?: profile.dailyFixedCost, existing?.variablePerKm ?: profile.variablePerKm,
         existing?.grossGoal ?: profile.dailyGrossGoal, if (existing != null) existing.weeklyRent else profile.weeklyRent
     )
 
     AppText(
-        "Totais reais do dia",
+        "Total do dia",
         modifier = Modifier.fillMaxWidth(),
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface
     )
-    MoneyField("Km rodados no dia", km, { km = it; message = null }, maximum = 2000.0)
-    MoneyField("Horas ativas no dia", hours, { hours = it; message = null }, maximum = 24.0)
-    AppText("Inclua todos os deslocamentos e a espera. Se dois apps ficaram ligados por 3 horas juntos, o total é 3 horas, não 6.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+    MoneyField("Km rodados no dia", field(0), { edit(0, it) }, maximum = 2000.0)
+    MoneyField("Horas trabalhadas no dia", field(1), { edit(1, it) }, maximum = 24.0)
+    AppText("Conte também a espera e os km sem passageiro. Dois apps ligados juntos por 3 horas são 3 horas, não 6.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
 
     WorkPlatform.entries.forEachIndexed { i, platform ->
         if (platform !in visiblePlatforms) return@forEachIndexed
@@ -556,22 +529,20 @@ private fun DayEditor(
         ) {
             Column(Modifier.padding(AppSpacing.Content), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (platform !in selectedPlatforms) {
-                    AppText("App desmarcado, com valores neste dia. O registro foi preservado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppText("Você desmarcou este app, mas há ganhos dele neste dia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     PlatformIcon(platform)
                     AppText(platform.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
-                MoneyField("${platform.label} • recebido (R$)", revenueFields[i], {
-                    revenueFields = ArrayList(revenueFields).apply { set(i, it) }; message = null
-                })
+                MoneyField("${platform.label} • recebido (R$)", field(2 + i), { edit(2 + i, it) })
                 TextButton(
                     onClick = { expanded = if (expanded == platform.name) null else platform.name },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.heightIn(min = AppSpacing.MinTouchTarget)
                 ) {
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(
@@ -585,8 +556,8 @@ private fun DayEditor(
                     AppText(if (expanded == platform.name) "Ocultar detalhes" else "Km e horas em ${platform.label}", fontWeight = FontWeight.SemiBold)
                 }
                 if (expanded == platform.name) {
-                    MoneyField("Km atribuídos ao app", kmFields[i], { kmFields = ArrayList(kmFields).apply { set(i, it) }; message = null })
-                    MoneyField("Horas ativas no app", hourFields[i], { hourFields = ArrayList(hourFields).apply { set(i, it) }; message = null })
+                    MoneyField("Km neste app", field(2 + DayFields.platformCount + i), { edit(2 + DayFields.platformCount + i, it) })
+                    MoneyField("Horas neste app", field(2 + 2 * DayFields.platformCount + i), { edit(2 + 2 * DayFields.platformCount + i, it) })
                     AppText("Opcional. Esses detalhes não entram nos km e nas horas do dia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -603,10 +574,10 @@ private fun DayEditor(
         ) {
             Column(Modifier.padding(AppSpacing.Content), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SummaryLine("Recebido", Formatters.formatCurrency(draft.revenue))
-                SummaryLine("Fixo rateado do dia", Formatters.formatCurrency(draft.fixedCost))
+                SummaryLine("Aluguel e gastos fixos do dia", Formatters.formatCurrency(draft.fixedCost))
                 SummaryLine("Custo dos km", Formatters.formatCurrency(draft.totalKm * draft.variablePerKm))
                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                SummaryLine("Saldo estimado", Formatters.formatCurrency(draft.net))
+                SummaryLine(if (draft.net < 0) "Faltou" else "Sobrou", Formatters.formatCurrency(kotlin.math.abs(draft.net)))
                 SummaryLine("Recebido por hora", draft.grossPerHour?.let { Formatters.formatPerHour(it) } ?: "Sem horas")
                 SummaryLine("Recebido por km", draft.grossPerKm?.let { Formatters.formatPerKm(it) } ?: "Sem km")
             }
@@ -615,14 +586,13 @@ private fun DayEditor(
         AppText("Preencha valores válidos: até 24 horas e 2.000 km no dia. Use zero quando não houver movimento.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-    AppText("O fixo é rateado pelos dias planejados. Trabalhar menos dias não reduz a cobrança semanal. Custos e meta ficam guardados com o dia ao salvar pela primeira vez.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AppText("O aluguel e os gastos fixos da semana são divididos pelos dias que você planejou trabalhar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     message?.let { AppText(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
     if (operation.date == date) operation.message?.let { AppText(it) }
 
     LaunchedEffect(operation) {
         if (operation.date == date && operation.deleted) {
-            km = ""; hours = ""; revenueFields = ArrayList(List(WorkPlatform.entries.size) { "0" })
-            kmFields = ArrayList(List(WorkPlatform.entries.size) { "0" }); hourFields = ArrayList(List(WorkPlatform.entries.size) { "0" })
+            edits = ArrayList(DayFields.none())
             viewModel.acknowledgeDelete()
         }
     }
@@ -634,7 +604,7 @@ private fun DayEditor(
         backgroundColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         shape = RoundedCornerShape(AppSpacing.CornerButton),
-        text = if (busy) "Salvando…" else "Salvar fechamento",
+        text = if (busy) "Salvando…" else "Salvar o dia",
         leadingIcon = {
             Icon(
                 painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_check),
@@ -670,9 +640,9 @@ private fun DayEditor(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 AppText(
-                    "Excluir fechamento?",
+                    "Excluir este dia?",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -727,7 +697,7 @@ private fun WorkPlatformPicker(repo: WorkLedgerRepository) {
         borderColor = MaterialTheme.colorScheme.outline,
         borderWidth = AppSpacing.BorderAction,
         shape = RoundedCornerShape(AppSpacing.CornerButton),
-        text = "Meus apps de trabalho • alterar",
+        text = "Escolher meus apps",
         leadingIcon = { NavigationGlyph(Screen.SETTINGS, true) }
     )
     AppText(
@@ -745,7 +715,7 @@ private fun WorkPlatformPicker(repo: WorkLedgerRepository) {
                 AppText(
                     "Em quais apps você trabalha?",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -753,9 +723,9 @@ private fun WorkPlatformPicker(repo: WorkLedgerRepository) {
             },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    AppText("Escolha pelo menos um. Os ganhos já registrados serão preservados. Esta seleção filtra o diário; a leitura de ofertas é configurada no Copiloto.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    AppText("Escolha pelo menos um. Ele aparece aqui em Ganhos. O que você já registrou continua guardado.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
-                    val selectablePlatforms = listOf(WorkPlatform.UBER, WorkPlatform.NINETY_NINE, WorkPlatform.IFOOD, WorkPlatform.KEETA)
+                    val selectablePlatforms = WorkPlatform.entries
                     selectablePlatforms.forEach { platform ->
                         Row(
                             modifier = Modifier
@@ -834,22 +804,22 @@ private fun WeeklySummary(date: LocalDate, days: List<WorkDay>, profile: Electri
             AppText(
                 "Semana de ${closing.start.format(dayFormat)}",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            SummaryLine("Recebido registrado", Formatters.formatCurrency(closing.revenue))
-            SummaryLine("Contrato semanal", Formatters.formatCurrency(closing.contract))
+            SummaryLine("Você recebeu", Formatters.formatCurrency(closing.revenue))
+            SummaryLine("Aluguel ou parcela", Formatters.formatCurrency(closing.contract))
             if (closing.fixedExpenses > 0) {
                 SummaryLine("Gastos fixos do veículo", Formatters.formatCurrency(closing.fixedExpenses))
             }
             SummaryLine("Custos dos km", Formatters.formatCurrency(closing.variableCost))
-            SummaryLine("Saldo da semana", Formatters.formatCurrency(closing.net))
+            SummaryLine(if (closing.net < 0) "Faltou na semana" else "Sobrou na semana", Formatters.formatCurrency(kotlin.math.abs(closing.net)))
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-            AppText("Segunda a domingo. O contrato é descontado uma única vez, mesmo trabalhando menos ou mais dias. ${closing.registeredDays} dias registrados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppText("De segunda a domingo. O aluguel da semana entra inteiro, mesmo se você trabalhar menos dias. Dias registrados: ${closing.registeredDays}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (closing.usedCurrentContract) {
-                AppText("Estimativa com o contrato atual: esta semana ainda não tem contrato histórico registrado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppText("Ainda sem dias registrados nesta semana. A conta usa seu aluguel atual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

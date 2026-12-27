@@ -3,7 +3,6 @@ package com.girocerto.overlay
 import android.app.Service
 import android.util.Log
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import android.graphics.drawable.GradientDrawable
@@ -22,8 +21,6 @@ import android.widget.TextView
 import android.widget.Toast
 import com.girocerto.app.GiroCertoApp
 import com.girocerto.app.MainActivity
-import com.girocerto.app.theme.BrandNeonLime
-import com.girocerto.app.theme.BrandRoyalBlue
 import com.girocerto.app.theme.DarkColors
 import com.girocerto.app.theme.LightColors
 import com.girocerto.app.theme.Motion
@@ -36,6 +33,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import com.girocerto.camera.DualCameraActivity
+import com.girocerto.camera.VlogCameraService
 import com.girocerto.monitoring.CopilotPreferences
 import java.util.Locale
 
@@ -69,7 +71,8 @@ class RideOverlayService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val autoDismissHandler = Handler(Looper.getMainLooper())
     private var currentAnalysis: RideAnalysis? = null
-    private val recentOffers = RecentOffers()
+    // A card that ran out of time must not come back while the driver app still shows the offer.
+    private val recentOffers = RecentOffers(onExpired = { rejectedOffers.add(it, android.os.SystemClock.elapsedRealtime()) })
     private val analyzeRideOffer = AnalyzeRideOffer()
     private val expiryTick = object : Runnable {
         override fun run() {
@@ -78,7 +81,7 @@ class RideOverlayService : Service() {
             if (currentMode == Mode.OFFER_CARD) {
                 if (entries.isEmpty()) switchToBubble() else renderRecentOffers()
             }
-            if (entries.isNotEmpty()) autoDismissHandler.postDelayed(this, if (currentMode == Mode.OFFER_CARD) 100 else 1000)
+            if (entries.isNotEmpty()) autoDismissHandler.postDelayed(this, if (currentMode == Mode.OFFER_CARD) TICK_MILLIS else 1000)
         }
     }
 
@@ -94,13 +97,33 @@ class RideOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowHost = OverlayWindowHost(this)
+        readRestingCorner()
+        serviceScope.launch {
+            VlogCameraService.state.map { it.recording }.distinctUntilChanged().drop(1).collect {
+                // The bubble carries the recording mark; the menu carries the record/stop button.
+                if (currentView?.isAttachedToWindow == true) when (currentMode) {
+                    Mode.BUBBLE -> showBubbleMode()
+                    Mode.QUICK_MENU -> showQuickMenuMode()
+                    Mode.OFFER_CARD -> Unit
+                }
+            }
+        }
+        Log.i("GiroOverlay", "Overlay service created")
+    }
+
+    /** Applies a corner chosen in the app while the bubble is already on screen. */
+    fun moveToRestingCorner() {
+        readRestingCorner()
+        if (currentMode == Mode.BUBBLE && currentView != null) showBubbleMode()
+    }
+
+    private fun readRestingCorner() {
         val corner = CopilotPreferences(this).read().restingCorner
         dockRight = corner == OverlayCorner.TOP_RIGHT || corner == OverlayCorner.BOTTOM_RIGHT
         posX = if (corner == OverlayCorner.TOP_RIGHT || corner == OverlayCorner.BOTTOM_RIGHT)
             resources.displayMetrics.widthPixels - bubbleSize() - dpToPx(12) else dpToPx(12)
         posY = if (corner == OverlayCorner.BOTTOM_LEFT || corner == OverlayCorner.BOTTOM_RIGHT)
             resources.displayMetrics.heightPixels - bubbleSize() - dpToPx(80) else dpToPx(100)
-        Log.i("GiroOverlay", "Overlay service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -143,13 +166,17 @@ class RideOverlayService : Service() {
                     return START_NOT_STICKY
                 }
                 currentAnalysis = analyzeRideOffer(offer, settings).let { analysis ->
-                    if (reason.isBlank()) analysis else analysis.copy(decisionReason = reason)
+                    // The reader applied the driver's own rules; keep its verdict.
+                    val status = intent.getStringExtra(EXTRA_STATUS)
+                        ?.let { runCatching { TrafficLightStatus.valueOf(it) }.getOrNull() }
+                        ?: analysis.trafficLight
+                    analysis.copy(trafficLight = status, decisionReason = reason.ifBlank { analysis.decisionReason })
                 }
 
                 if (recentOffers.add(checkNotNull(currentAnalysis), android.os.SystemClock.elapsedRealtime(), if (settings.cardDurationSeconds == 30) 30_000L else 15_000L)) {
                     showOfferCardMode()
                     autoDismissHandler.removeCallbacks(expiryTick)
-                    autoDismissHandler.postDelayed(expiryTick, 100)
+                    autoDismissHandler.postDelayed(expiryTick, TICK_MILLIS)
                 }
             }
         }
@@ -201,6 +228,7 @@ class RideOverlayService : Service() {
             ::dpToPx,
             ::bubbleSize,
             { com.girocerto.app.theme.AppearancePreferences.bubbleOpacity.value },
+            if (VlogCameraService.state.value.recording) colors.negative.toArgb() else null,
             object : BubbleViewFactory.Callbacks {
             override fun onClick() {
                 currentAnalysis = recentOffers.active(android.os.SystemClock.elapsedRealtime()).firstOrNull()?.analysis
@@ -341,16 +369,12 @@ class RideOverlayService : Service() {
         val card = createQuickMenuView()
         currentView = card
 
-        val displayMetrics = resources.displayMetrics
-        val screenWidth = displayMetrics.widthPixels
-        val cardWidth = dpToPx(440).coerceAtMost(screenWidth - dpToPx(24))
-
         val layoutParams = getWindowLayoutParams(
-            width = cardWidth,
+            width = panelWidth(),
             height = WindowManager.LayoutParams.WRAP_CONTENT,
             x = 0,
             y = 0
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; x = 0; y = panelTop() }
+        ).also { windowHost.pinToTop(it, panelTop()) }
         params = layoutParams
 
         try {
@@ -372,14 +396,14 @@ class RideOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             background = panelSurface()
             elevation = dpToPx(12).toFloat()
-            setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(16))
+            setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(12))
         }
 
-        // Header Compacto: Ícone do app à esquerda, Título "Giro Certo", Botão fechar vermelho à direita
+        // Header Compacto: Ícone do app à esquerda, Título "Giro Certo", Botão recolher à direita
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dpToPx(12))
+            setPadding(0, 0, 0, dpToPx(6))
         }
 
         // 1. Ícone do app à esquerda (40x40dp)
@@ -400,25 +424,25 @@ class RideOverlayService : Service() {
         appIcon.addView(android.widget.ImageView(this).apply {
             setImageResource(com.girocerto.app.R.drawable.ic_girocerto_brand)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, FrameLayout.LayoutParams(dpToPx(40), dpToPx(40), Gravity.CENTER))
-        headerRow.addView(appIcon, LinearLayout.LayoutParams(dpToPx(40), dpToPx(40)))
+        }, FrameLayout.LayoutParams(dpToPx(32), dpToPx(32), Gravity.CENTER))
+        headerRow.addView(appIcon, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)))
 
         // 2. Título "Giro Certo" limpo ao lado do ícone (sem bola verde piscante)
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpToPx(10), 0, dpToPx(10), 0)
+            setPadding(dpToPx(6), 0, dpToPx(6), 0)
         }
         titleCol.addView(label("Giro Certo", 16f, BOLD))
-        titleCol.addView(label("Copiloto em Execução", 12f).apply {
+        titleCol.addView(label(if (CopilotPreferences(this).read().enabled) "Copiloto ligado" else "Copiloto pausado", 12f).apply {
             setTextColor(colors.textMuted.toArgb())
         })
         headerRow.addView(titleCol, LinearLayout.LayoutParams(0, -2, 1f))
 
-        // 3. Botão fechar vermelho no canto direito (quadrado com bordas curvas, mesmo tamanho 40x40dp)
+        // 3. Recolher não é uma ação perigosa: sem vermelho
         val closeBtn = FrameLayout(this).apply {
             elevation = dpToPx(4).toFloat()
-            background = rounded(colors.negative.toArgb(), 8)
+            background = rounded(colors.surfaceVariant.toArgb(), 14)
             isClickable = true
             isFocusable = true
             contentDescription = "Recolher painel"
@@ -426,10 +450,10 @@ class RideOverlayService : Service() {
         }
         closeBtn.addView(android.widget.ImageView(this).apply {
             setImageResource(com.girocerto.app.R.drawable.ic_close_panel)
-            imageTintList = tint(onNegative())
+            imageTintList = tint(colors.text.toArgb())
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, FrameLayout.LayoutParams(dpToPx(20), dpToPx(20), Gravity.CENTER))
-        headerRow.addView(closeBtn, LinearLayout.LayoutParams(dpToPx(40), dpToPx(40)))
+        headerRow.addView(closeBtn, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)))
 
         card.addView(headerRow)
 
@@ -454,7 +478,7 @@ class RideOverlayService : Service() {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                addView(label(value, 18f, BOLD).apply {
+                addView(label(value, 15f, BOLD).apply {
                     if (highlight) setTextColor(colors.accent.toArgb())
                     gravity = Gravity.CENTER
                 })
@@ -470,8 +494,8 @@ class RideOverlayService : Service() {
         val kmStr = String.format(Locale.GERMANY, "%.1f km", km)
 
         metricsRow.addView(summaryCol("Meta do dia", goalStr), LinearLayout.LayoutParams(0, -2, 1f))
-        metricsRow.addView(summaryCol("Total feito", revStr, highlight = true), LinearLayout.LayoutParams(0, -2, 1f))
-        metricsRow.addView(summaryCol("Kms rodados", kmStr), LinearLayout.LayoutParams(0, -2, 1f))
+        metricsRow.addView(summaryCol("Recebido hoje", revStr, highlight = true), LinearLayout.LayoutParams(0, -2, 1f))
+        metricsRow.addView(summaryCol("Km rodados", kmStr), LinearLayout.LayoutParams(0, -2, 1f))
         summaryContainer.addView(metricsRow)
 
         val progress = if (goal > 0) (revenue / goal).toFloat().coerceIn(0f, 1f) else 0f
@@ -486,16 +510,16 @@ class RideOverlayService : Service() {
         // Divider
         card.addView(View(this).apply {
             setBackgroundColor(colors.outline.toArgb())
-        }, LinearLayout.LayoutParams(-1, dpToPx(1)).apply { topMargin = dpToPx(4); bottomMargin = dpToPx(14) })
+        }, LinearLayout.LayoutParams(-1, dpToPx(1)).apply { topMargin = dpToPx(2); bottomMargin = dpToPx(10) })
 
-        // 3 Buttons aligned horizontally centered
+        // Shortcuts aligned horizontally centered
         val buttonsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
 
-        val brand = BrandRoyalBlue.toArgb()
-        fun menuButton(iconRes: Int, text: String, fill: Int = brand, iconColor: Int = Color.WHITE, onClick: () -> Unit): LinearLayout {
+        val brand = colors.accent.toArgb()
+        fun menuButton(iconRes: Int, text: String, fill: Int = brand, iconColor: Int = colors.onAccent.toArgb(), onClick: () -> Unit): LinearLayout {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -513,12 +537,12 @@ class RideOverlayService : Service() {
             col.addView(iconBtn, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)))
             col.addView(label(text, 12f).apply {
                 gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpToPx(6) })
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpToPx(4) })
             return col
         }
 
         // Button 1: Registrar Ponto
-        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_trip_clock, "Registrar Ponto") {
+        buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_trip_clock, "Meu turno") {
             val intent = Intent(this@RideOverlayService, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("target_screen", "SHIFT")
@@ -537,17 +561,33 @@ class RideOverlayService : Service() {
             switchToBubble()
         }, LinearLayout.LayoutParams(0, -2, 1f))
 
+        // Camera: one tap starts recording over the driver app, another one stops it.
+        val policy = CopilotPreferences(this).read()
+        val recordingVideo = VlogCameraService.state.value.recording
+        if (policy.cameraShortcut || recordingVideo) {
+            buttonsRow.addView(menuButton(
+                if (recordingVideo) com.girocerto.app.R.drawable.ic_stop else com.girocerto.app.R.drawable.ic_camera,
+                if (recordingVideo) "Parar" else "Gravar",
+                if (recordingVideo) colors.negative.toArgb() else brand,
+                if (recordingVideo) onNegative() else colors.onAccent.toArgb()
+            ) {
+                if (recordingVideo) VlogCameraService.instance?.finishRecording()
+                else startActivity(DualCameraActivity.quickRecord(this))
+                switchToBubble()
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+
         // Button 3: Ativar / Desativar Cálculo
         val prefs = CopilotPreferences(this)
         val isCalcEnabled = prefs.read().enabled
-        val calcBg = if (isCalcEnabled) BrandNeonLime.toArgb() else colors.surfaceVariant.toArgb()
-        val calcIconColor = if (isCalcEnabled) LightColors.text.toArgb() else colors.text.toArgb()
-        val calcLabel = if (isCalcEnabled) "Cálculo Ativo" else "Cálculo Pausado"
+        val calcBg = if (isCalcEnabled) brand else colors.surfaceVariant.toArgb()
+        val calcIconColor = if (isCalcEnabled) colors.onAccent.toArgb() else colors.text.toArgb()
+        val calcLabel = if (isCalcEnabled) "Pausar" else "Ligar"
         buttonsRow.addView(menuButton(com.girocerto.app.R.drawable.ic_copilot, calcLabel, calcBg, calcIconColor) {
             val current = prefs.read()
             val toggled = !current.enabled
             prefs.write(current.copy(enabled = toggled))
-            Toast.makeText(this@RideOverlayService, if (toggled) "Cálculo de ofertas ativado!" else "Cálculo pausado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@RideOverlayService, if (toggled) "Copiloto ligado" else "Copiloto pausado. Toque em Ligar para voltar.", Toast.LENGTH_SHORT).show()
             showQuickMenuMode()
         }, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -577,16 +617,12 @@ class RideOverlayService : Service() {
         val card = createOfferCardView()
         currentView = card
 
-        val displayMetrics = resources.displayMetrics
-        val screenWidth = displayMetrics.widthPixels
-        val cardWidth = dpToPx(440).coerceAtMost(screenWidth - dpToPx(24))
-
         val layoutParams = getWindowLayoutParams(
-            width = cardWidth,
+            width = panelWidth(),
             height = WindowManager.LayoutParams.WRAP_CONTENT,
             x = 0,
             y = 0
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; x = 0; y = panelTop() }
+        ).also { windowHost.pinToTop(it, panelTop()) }
         params = layoutParams
 
         try {
@@ -609,15 +645,18 @@ class RideOverlayService : Service() {
         val fallback = resources.getIdentifier("status_bar_height", "dimen", "android")
             .let { if (it > 0) resources.getDimensionPixelSize(it) else dpToPx(24) }
         val inset = windowHost.topSystemInset(fallback)
-        return inset + dpToPx(8)
+        return inset + dpToPx(4)
     }
 
-    private fun panelHeight() = ((resources.displayMetrics.heightPixels - panelTop()) * .50f).toInt()
+    /** The floating panels take 80% of the width and of the height limit they once had. */
+    private fun panelWidth() = (dpToPx(440).coerceAtMost(resources.displayMetrics.widthPixels - dpToPx(24)) * PANEL_SCALE).toInt()
+
+    private fun panelHeight() = ((resources.displayMetrics.heightPixels - panelTop()) * .50f * PANEL_SCALE).toInt()
 
     private val colors get() = if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) DarkColors else LightColors
 
     /** Text on a [com.girocerto.app.theme.GiroColors.negative] fill. */
-    private fun onNegative() = if (com.girocerto.app.theme.AppearancePreferences.isDark(this)) LightColors.text.toArgb() else Color.WHITE
+    private fun onNegative() = colors.onStatus.toArgb()
 
     private fun tint(color: Int) = android.content.res.ColorStateList.valueOf(color)
 
@@ -647,10 +686,9 @@ class RideOverlayService : Service() {
 
     private fun iconAction(icon: Int, description: String, click: () -> Unit) = android.widget.ImageButton(this).apply {
         setImageResource(icon); contentDescription = description
-        imageTintList = tint(LightColors.text.toArgb())
+        imageTintList = tint(colors.text.toArgb())
         setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12))
-        background = android.graphics.drawable.RippleDrawable(tint(0x40FFFFFF), rounded(BrandNeonLime.toArgb(), 16), null)
-        elevation = dpToPx(2).toFloat()
+        background = android.graphics.drawable.RippleDrawable(tint(colors.outline.toArgb()), rounded(colors.surfaceVariant.toArgb(), 14), null)
         setOnClickListener { click() }
     }
 
@@ -661,30 +699,24 @@ class RideOverlayService : Service() {
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(12))
+            setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4))
             contentDescription = "Análise da oferta"
             background = panelSurface(); elevation = dpToPx(14).toFloat()
+            // The camera window moves out of the way instead of covering the analysis.
+            addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ -> VlogCameraService.keepBelow(panelTop() + bottom - top) }
         }
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(android.widget.ImageView(this).apply {
-            setImageResource(com.girocerto.app.R.drawable.ic_girocerto_brand)
-            contentDescription = "Giro Certo"
-        }, LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)).apply { rightMargin = dpToPx(8) })
-        header.addView(label("Giro Certo", 16f, BOLD), LinearLayout.LayoutParams(0, -2, 1f))
-        // 24dp visible close control (half size), with a 48dp touch target.
-        val close = FrameLayout(this).apply {
-            contentDescription = "Recolher painel"
-            setOnClickListener { switchToBubble() }
-            addView(iconAction(com.girocerto.app.R.drawable.ic_close_panel, "") { switchToBubble() }.apply {
-                setPadding(dpToPx(5), dpToPx(5), dpToPx(5), dpToPx(5))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, FrameLayout.LayoutParams(dpToPx(24), dpToPx(24), Gravity.CENTER))
-        }
-        header.addView(close, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)))
-        root.addView(header)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "recentOffers" }
         root.addView(android.widget.ScrollView(this).apply { addView(list); isFillViewport = false }, LinearLayout.LayoutParams(-1, -2))
         return root
+    }
+
+    /** Closing is a decision about this trip: it stays closed while the driver app keeps showing it. */
+    private fun closeOffer(offer: RideOffer) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        rejectedOffers.add(offer, now)
+        recentOffers.remove(offer)
+        // Offers from the other apps stay on screen.
+        if (recentOffers.active(now).isEmpty()) switchToBubble() else renderRecentOffers()
     }
 
     private var renderedEntries: List<RecentOffers.Entry> = emptyList()
@@ -694,7 +726,7 @@ class RideOverlayService : Service() {
         val entries = recentOffers.active(now)
         if (entries != renderedEntries || list.childCount == 0) {
             list.removeAllViews()
-            entries.forEach { entry -> list.addView(offerRow(entry), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(10) }) }
+            entries.forEach { entry -> list.addView(offerRow(entry), LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = dpToPx(4) }) }
             renderedEntries = entries
         }
         entries.forEachIndexed { index, entry ->
@@ -723,10 +755,36 @@ class RideOverlayService : Service() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = offerSurface()
-            elevation = dpToPx(5).toFloat()
-            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            setPadding(dpToPx(10), dpToPx(2), dpToPx(10), dpToPx(8))
+        }
+        // The verdict comes first and is never color alone: symbol, outline and word say the same.
+        val verdictIcon = when (analysis.trafficLight) {
+            TrafficLightStatus.GREEN -> com.girocerto.app.R.drawable.ic_status_good
+            TrafficLightStatus.YELLOW -> com.girocerto.app.R.drawable.ic_status_attention
+            TrafficLightStatus.RED -> com.girocerto.app.R.drawable.ic_status_bad
+            TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ic_status_unknown
         }
         val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val verdict = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Avaliação: $decision"
+        }
+        verdict.addView(android.widget.ImageView(this).apply {
+            setImageResource(verdictIcon); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)).apply { rightMargin = dpToPx(8) })
+        verdict.addView(label(decision, 16f, BOLD).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(verdict, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(label(String.format(Locale.GERMANY, "R$ %.2f", offer.fare), 20f, BOLD).apply { maxLines = 1 },
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dpToPx(6) })
+        heading.addView(android.widget.ImageButton(this).apply {
+            setImageResource(com.girocerto.app.R.drawable.ic_close); contentDescription = "Fechar análise"
+            imageTintList = tint(colors.textMuted.toArgb())
+            background = android.graphics.drawable.RippleDrawable(tint(colors.outline.toArgb()), null, null)
+            setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
+            setOnClickListener { closeOffer(offer) }
+        }, LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)).apply { rightMargin = -dpToPx(10) })
+        card.addView(heading, LinearLayout.LayoutParams(-1, -2))
+
         val icon = when {
             offer.appName.contains("uber", true) -> com.girocerto.app.R.drawable.platform_uber
             offer.appName.contains("99") || offer.appName.contains("didi", true) -> com.girocerto.app.R.drawable.platform_ninety_nine
@@ -734,113 +792,70 @@ class RideOverlayService : Service() {
             offer.appName.contains("keeta", true) -> com.girocerto.app.R.drawable.platform_keeta
             else -> com.girocerto.app.R.drawable.ic_platform_other
         }
-        heading.addView(android.widget.ImageView(this).apply {
-            setImageResource(icon); contentDescription = "Aplicativo detectado: ${offer.appName}"
-        }, LinearLayout.LayoutParams(dpToPx(24), dpToPx(24)).apply { rightMargin = dpToPx(8) })
-        heading.addView(label(String.format(Locale.GERMANY, "R$ %.2f", offer.fare), 22f, BOLD),
-            LinearLayout.LayoutParams(0, -2, 1f))
-
-        // Destaque visual no canto direito com o ícone real (ride_quality_*.webp), sem texto "Compensa/Não Compensa"
-        val qualityIcon = when (analysis.trafficLight) {
-            TrafficLightStatus.GREEN -> com.girocerto.app.R.drawable.ride_quality_great
-            TrafficLightStatus.YELLOW -> com.girocerto.app.R.drawable.ride_quality_good
-            TrafficLightStatus.RED -> com.girocerto.app.R.drawable.ride_quality_bad
-            TrafficLightStatus.INVALID -> com.girocerto.app.R.drawable.ic_quality_unknown
-        }
-        val qualityContainer = FrameLayout(this).apply {
-            background = rounded(colors.surface.toArgb(), 8).apply { setStroke(dpToPx(2), decisionColor) }
-            elevation = dpToPx(4).toFloat()
-            setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3))
-        }
-        qualityContainer.addView(android.widget.ImageView(this).apply {
-            setImageResource(qualityIcon)
-            contentDescription = "Qualidade da corrida: $decision"
-        }, FrameLayout.LayoutParams(dpToPx(40), dpToPx(40), Gravity.CENTER))
-        heading.addView(qualityContainer, LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)))
-        card.addView(heading)
-        if (offer.destinationAddress.isNotBlank()) {
-            card.addView(label(offer.destinationAddress, 12f).apply {
-                setTextColor(colors.textMuted.toArgb()); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                contentDescription = "Destino: ${offer.destinationAddress}"
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(4) })
-        }
-        val body = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val information = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val measures = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun measure(iconId: Int, text: String) {
-            val group = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            group.addView(android.widget.ImageView(this).apply {
-                setImageResource(iconId); imageTintList = tint(colors.textMuted.toArgb())
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)).apply { rightMargin = dpToPx(4) })
-            group.addView(label(text, 16f))
-            measures.addView(group, LinearLayout.LayoutParams(0, -2, 1f))
-        }
         val time = if (offer.durationMinutes <= 0) "— min" else if (offer.addedMinutes > 0)
             "${offer.durationMinutes - offer.addedMinutes}+${offer.addedMinutes} min" else "${offer.durationMinutes} min"
-        measure(com.girocerto.app.R.drawable.ic_route_distance, String.format(Locale.GERMANY, "%.1f km", analysis.totalDistanceKm))
-        measure(com.girocerto.app.R.drawable.ic_trip_clock, time)
-        information.addView(measures)
+        val trip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        trip.addView(android.widget.ImageView(this).apply {
+            setImageResource(icon); contentDescription = "Aplicativo detectado: ${offer.appName}"
+        }, LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)).apply { rightMargin = dpToPx(8) })
+        trip.addView(label(String.format(Locale.GERMANY, "%.1f km · %s", analysis.totalDistanceKm, time), 14f, BOLD))
+        if (offer.destinationAddress.isNotBlank()) {
+            trip.addView(label(offer.destinationAddress, 12f).apply {
+                setTextColor(colors.textMuted.toArgb()); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                contentDescription = "Destino: ${offer.destinationAddress}"
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dpToPx(8) })
+        }
+        card.addView(trip, LinearLayout.LayoutParams(-1, -2))
+        if (CopilotPreferences(this).read().isBelowPreferredRating(offer.passengerRating)) {
+            card.addView(label(String.format(Locale.GERMANY, "Nota do passageiro: %.1f, abaixo do que você escolheu", offer.passengerRating), 12f, BOLD).apply {
+                setTextColor(warning)
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(4) })
+        }
+
         val metrics = LinearLayout(this)
         val amounts = listOf(String.format(Locale.GERMANY, "%.2f", analysis.grossPerKm),
             if (offer.durationMinutes > 0) String.format(Locale.GERMANY, "%.2f", analysis.grossPerHour) else "—",
             String.format(Locale.GERMANY, "%.2f", analysis.estimatedProfit))
-        listOf("R$/km", "R$/hora", "Lucro Médio").forEachIndexed { index, title ->
+        listOf("R$ por km", "R$ por hora", "Lucro (R$)").forEachIndexed { index, title ->
             val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            column.setPadding(dpToPx(6), dpToPx(7), dpToPx(6), dpToPx(7))
+            column.setPadding(dpToPx(6), dpToPx(5), dpToPx(6), dpToPx(5))
             column.background = rounded(colors.surfaceVariant.toArgb(), 8)
-            column.addView(label(amounts[index], 18f, BOLD).apply {
+            column.addView(label(amounts[index], 16f, BOLD).apply {
                 setTextColor(if (index != 2) decisionColor else if (analysis.estimatedProfit > 0) gain else if (analysis.estimatedProfit < 0) loss else warning)
                 contentDescription = listOf("Ganho por quilômetro", "Rendimento por hora", "Lucro estimado")[index]
             })
-            column.addView(label(title, 12f))
-            metrics.addView(column, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) leftMargin = dpToPx(6) })
+            column.addView(label(title, 12f).apply { setTextColor(colors.textMuted.toArgb()) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpToPx(2) })
+            metrics.addView(column, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) leftMargin = dpToPx(4) })
         }
-        information.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(10) })
-        body.addView(information, LinearLayout.LayoutParams(0, -2, 1f))
-        body.addView(iconAction(com.girocerto.app.R.drawable.ic_open_app, "Abrir ${offer.appName}") { openPlatform(offer) },
-            LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)).apply { leftMargin = dpToPx(8) })
-        card.addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(12) })
+        card.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(8) })
 
         // Botão Aceitar Corrida com clique automatizado e registro contábil imediato
         val isLoss = analysis.trafficLight == TrafficLightStatus.RED
-        val acceptBtn = Button(this).apply {
-            text = "ACEITAR • R$ " + String.format(Locale.GERMANY, "%.2f", offer.fare)
-            textSize = scaled(14f); typeface = BOLD
-            setTextColor(if (isLoss) loss else LightColors.text.toArgb())
-            setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6))
-            background = if (isLoss) rounded(colors.surface.toArgb(), 16, loss) else rounded(BrandNeonLime.toArgb(), 16)
-            elevation = dpToPx(2).toFloat()
-            setOnClickListener {
-                acceptAndRecordOffer(analysis)
-            }
-        }
-        card.addView(acceptBtn, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(10) })
-        // Botão Recusar: salva a rejeição e evita que esta oferta reapareça
-        val rejectBtn = Button(this).apply {
-            text = "RECUSAR"
-            textSize = scaled(12f); typeface = BOLD
-            setTextColor(loss)
-            setPadding(dpToPx(12), dpToPx(4), dpToPx(12), dpToPx(4))
-            background = rounded(colors.surface.toArgb(), 16, loss)
-            elevation = dpToPx(2).toFloat()
-            setOnClickListener {
-                rejectedOffers.add(offer, android.os.SystemClock.elapsedRealtime())
-                recentOffers.remove(offer)
-                switchToBubble()
-            }
-        }
-        card.addView(rejectBtn, LinearLayout.LayoutParams(-1, dpToPx(36)).apply { topMargin = dpToPx(8) })
+        val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        actions.addView(Button(this).apply {
+            text = "Aceitar corrida"
+            isAllCaps = false
+            textSize = scaled(15f); typeface = BOLD
+            setTextColor(if (isLoss) colors.text.toArgb() else colors.onAccent.toArgb())
+            setPadding(dpToPx(8), 0, dpToPx(8), 0)
+            background = if (isLoss) rounded(colors.surface.toArgb(), 14, colors.textMuted.toArgb()) else rounded(colors.accent.toArgb(), 14)
+            stateListAnimator = null
+            setOnClickListener { acceptAndRecordOffer(analysis) }
+        }, LinearLayout.LayoutParams(0, dpToPx(48), 1f))
+        actions.addView(iconAction(com.girocerto.app.R.drawable.ic_open_app, "Abrir ${offer.appName}") { openPlatform(offer) },
+            LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)).apply { leftMargin = dpToPx(6) })
+        card.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(8) })
         card.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             tag = "offerLifetime"; max = 1000; progress = 1000
             progressTintList = tint(colors.accent.toArgb())
             progressBackgroundTintList = tint(colors.outline.toArgb())
             contentDescription = "Tempo restante da oferta"
-        }, LinearLayout.LayoutParams(-1, dpToPx(4)).apply { topMargin = dpToPx(12) })
+        }, LinearLayout.LayoutParams(-1, dpToPx(3)).apply { topMargin = dpToPx(6) })
         return card
     }
 
     private fun acceptAndRecordOffer(analysis: RideAnalysis) {
+        rejectedOffers.add(analysis.offer, android.os.SystemClock.elapsedRealtime())
         recentOffers.remove(analysis.offer)
         openPlatform(analysis.offer)
         Toast.makeText(this, "Aceitando corrida...", Toast.LENGTH_SHORT).show()
@@ -864,6 +879,7 @@ class RideOverlayService : Service() {
                 offer.appName.contains("uber", true) -> listOf("com.ubercab.driver", "com.ubermoto.driver", "com.ubereats.driver")
                 offer.appName.contains("99") || offer.appName.contains("didi", true) -> listOf("com.taxis99", "com.app99.driver", "com.didiglobal.food.driver", "com.didiglobal.driver")
                 offer.appName.contains("ifood", true) -> listOf("br.com.ifood.driver.app", "br.com.ifood.driver")
+                offer.appName.contains("indrive", true) -> listOf("sinet.startup.inDriver")
                 else -> emptyList()
             })
         }.distinct()
@@ -923,6 +939,7 @@ class RideOverlayService : Service() {
 
     private fun removeCurrentViewOnly() {
         hideTrashTarget()
+        VlogCameraService.keepBelow(0)
         if (currentView != null) {
             try {
                 currentView?.let(windowHost::remove)
@@ -973,6 +990,8 @@ class RideOverlayService : Service() {
         }
 
         private val BOLD = Typeface.DEFAULT_BOLD
+        private const val PANEL_SCALE = .8f
+        private const val TICK_MILLIS = 250L
 
         const val ACTION_START_BUBBLE = "com.girocerto.overlay.ACTION_START_BUBBLE"
         const val ACTION_SHOW = "com.girocerto.overlay.ACTION_SHOW"

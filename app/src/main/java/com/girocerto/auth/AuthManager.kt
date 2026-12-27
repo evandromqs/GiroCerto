@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.girocerto.app.BuildConfig
 import com.girocerto.app.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -79,15 +81,31 @@ class AuthManager(context: Context) {
         return current as? ComponentActivity
     }
 
-    private fun googleErrorMessage(error: Throwable): String {
-        val detail = generateSequence(error) { it.cause }.mapNotNull { it.message?.trim()?.takeIf(String::isNotEmpty) }.firstOrNull()
-        val type = error.javaClass.simpleName.removeSuffix("Exception").ifBlank { "Falha desconhecida" }
-        return "Google: $type" + (detail?.let { " — ${it.take(220)}" } ?: "")
+    private fun googleErrorMessage(error: Throwable): String? {
+        android.util.Log.w("GiroAuth", "Google sign-in failed: " + error.javaClass.simpleName)
+        return when (error) {
+            is GetCredentialCancellationException -> null
+            is NoCredentialException -> "Nenhuma conta Google encontrada neste celular. Adicione uma nos ajustes do Android ou entre com e-mail."
+            is java.io.IOException, is com.google.firebase.FirebaseNetworkException -> NO_CONNECTION
+            else -> "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail."
+        }
+    }
+
+    /** Local-only session for testing; unavailable in release builds. */
+    fun signInAsGuest() {
+        if (!BuildConfig.DEBUG || _state.value.loading) return
+        saveSession(JSONObject().put("token", "guest").put("user",
+            JSONObject().put("id", GUEST_ID).put("email", "").put("name", "Convidado")))
     }
 
     fun signUp(name: String, email: String, password: String) = emailAuth("sign-up", name, email, password)
 
     fun signIn(email: String, password: String) = emailAuth("sign-in", "", email, password)
+
+    companion object {
+        const val GUEST_ID = "guest"
+        private const val NO_CONNECTION = "Sem internet. Confira a conexão e tente de novo."
+    }
 
     fun clearError() { _state.value = _state.value.copy(error = null) }
 
@@ -100,7 +118,8 @@ class AuthManager(context: Context) {
                 if (action == "sign-up") body.put("name", name.trim())
                 saveSession(JSONObject(request("POST", "auth/email/$action", body.toString())))
             }.onFailure { error ->
-                _state.value = AuthState(error = error.message?.takeIf { it.isNotBlank() }
+                _state.value = AuthState(error = if (error is java.io.IOException) NO_CONNECTION
+                    else error.message?.takeIf { error is IllegalStateException && it.isNotBlank() }
                     ?: if (action == "sign-up") "Não foi possível criar sua conta." else "E-mail ou senha incorretos.")
             }
         }

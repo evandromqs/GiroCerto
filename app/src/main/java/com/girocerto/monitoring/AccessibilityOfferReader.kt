@@ -351,7 +351,7 @@ object AccessibilityOfferReader {
                 val fullText = lines.joinToString(" ")
                 if (fullText.contains("Food", ignoreCase = true)) "99Food" else "99"
             }
-            packageName.contains("indriver") -> "inDrive"
+            packageName.contains("indriver", ignoreCase = true) -> "inDrive"
             packageName.contains("ifood") -> "iFood"
             packageName.contains("keeta") || packageName.contains("meituan") || packageName == "com.sankuai.sailor.courier" -> "Keeta"
             packageName.contains("girocerto") -> "Giro Certo (Simulação)"

@@ -22,7 +22,7 @@ class CopilotPolicyTest {
         assertFalse(policy.monitors("com.app99.driver"))
         assertTrue(CopilotPolicy().monitors("com.app99.driver"))
         assertFalse(policy.monitors("com.didiglobal.driver"))
-        assertTrue(policy.monitors("sinet.startup.indriver"))
+        assertTrue(policy.monitors("sinet.startup.inDriver"))
     }
     @Test fun classificationTogglesAreIndependent() {
         val policy = CopilotPolicy(speakYellow = false)

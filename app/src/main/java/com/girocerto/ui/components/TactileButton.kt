@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -26,7 +25,7 @@ import com.girocerto.app.theme.AppSpacing
 import com.girocerto.app.theme.Motion
 
 /**
- * Primary action button: flat filled surface, hairline border, ripple feedback.
+ * Primary action button: flat filled surface and ripple feedback. Pass a border only for a secondary action.
  * No offset translation or hard shadow; the fill color carries the hierarchy.
  */
 @Composable
@@ -35,7 +34,7 @@ fun NeobrutalButton(
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderColor: Color = Color.Unspecified,
     borderWidth: Dp = AppSpacing.BorderAction,
     shape: Shape = RoundedCornerShape(AppSpacing.CornerButton),
     text: String,
@@ -53,13 +52,10 @@ fun NeobrutalButton(
         shape = shape,
         color = backgroundColor,
         contentColor = contentColor,
-        border = BorderStroke(borderWidth, borderColor),
-        tonalElevation = 2.dp,
-        shadowElevation = if (pressed) 2.dp else 7.dp
+        border = if (borderColor == Color.Unspecified) null else BorderStroke(borderWidth, borderColor),
     ) {
         Row(
             modifier = Modifier
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .11f), Color.Transparent)))
                 .heightIn(min = AppSpacing.MinTouchTarget)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
@@ -94,7 +90,7 @@ fun TactileButton(
         contentColor = MaterialTheme.colorScheme.onPrimary
     ),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = BorderStroke(AppSpacing.BorderAction, MaterialTheme.colorScheme.outline),
+    border: BorderStroke? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
@@ -110,8 +106,6 @@ fun TactileButton(
         color = if (enabled) colors.containerColor else colors.disabledContainerColor,
         contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
         border = border,
-        tonalElevation = 2.dp,
-        shadowElevation = if (pressed) 2.dp else 7.dp
     ) {
         Row(
             modifier = Modifier

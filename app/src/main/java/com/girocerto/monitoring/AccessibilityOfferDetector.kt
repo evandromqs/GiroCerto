@@ -1,12 +1,11 @@
 package com.girocerto.monitoring
 
-import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /** Reads only the accessibility tree. Parsing and side effects live elsewhere. */
 internal class AccessibilityOfferDetector {
-    fun eventRoot(event: AccessibilityEvent, packageName: String): AccessibilityNodeInfo? {
-        var node = event.source ?: return null
+    fun rootOf(source: AccessibilityNodeInfo, packageName: String): AccessibilityNodeInfo? {
+        var node = source
         if (node.packageName?.toString() != packageName) {
             recycle(node)
             return null

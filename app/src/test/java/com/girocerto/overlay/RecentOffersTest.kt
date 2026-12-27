@@ -37,7 +37,7 @@ class RecentOffersTest {
         val queue = RecentOffers(30_000L)
         queue.add(offer("Uber"), 0)
         queue.add(offer("99"), 1)
-        queue.add(offer("99Food"), 2)
+        queue.add(offer("99Food", 22.0), 2)
         assertEquals(2, queue.active(3).size)
         queue.add(offer("iFood"), 4)
         queue.add(offer("inDrive"), 5)
@@ -68,5 +68,18 @@ class RecentOffersTest {
         queue.add(offer("99"), 15_000, 30_000)
         assertEquals(.5f, queue.active(30_000).single().remainingFraction(30_000), .001f)
         assertTrue(queue.active(45_000).isEmpty())
+    }
+
+    @Test fun anotherReadingFillsDetailsWithoutRestartingTheTimer() {
+        val expired = mutableListOf<RideOffer>()
+        val queue = RecentOffers(onExpired = { expired += it })
+        val first = offer("Uber")
+        val detailed = first.copy(offer = first.offer.copy(destinationAddress = "Centro"))
+        assertTrue(queue.add(first, 0))
+        assertFalse(queue.add(detailed, 5_000))
+        assertFalse(queue.add(first, 6_000))
+        assertEquals("Centro", queue.active(14_999).single().analysis.offer.destinationAddress)
+        assertTrue(queue.active(15_000).isEmpty())
+        assertEquals(listOf(detailed.offer), expired)
     }
 }

@@ -18,6 +18,8 @@ internal class BubbleViewFactory(
     private val dp: (Int) -> Int,
     private val sizePx: () -> Int,
     private val opacity: () -> Float,
+    /** Color of the mark shown while the camera records, or null when it does not. */
+    private val recordingMark: Int?,
     private val callbacks: Callbacks
 ) {
     interface Callbacks {
@@ -42,6 +44,12 @@ internal class BubbleViewFactory(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             alpha = .98f
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        recordingMark?.let { mark ->
+            bubble.contentDescription = "Giro Certo gravando vídeo. Toque para abrir; arraste até a lixeira para ocultar."
+            bubble.addView(View(context).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(mark); setStroke(dp(2), Color.WHITE) }
+            }, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.TOP or Gravity.END))
+        }
         bubble.setOnTouchListener(DragInteraction(context, callbacks, opacity))
         return bubble
     }

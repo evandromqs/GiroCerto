@@ -17,6 +17,8 @@ import java.util.Locale
 /** Optional, visible reminder of the latest analyzed offer. Never accepts a ride. */
 object OfferNotifications {
     private const val CHANNEL = "ride_offers"
+    private var lastOffer: com.girocerto.domain.model.RideOffer? = null
+
     fun publish(context: Context, analysis: RideAnalysis) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -38,7 +40,7 @@ object OfferNotifications {
             .setSmallIcon(com.girocerto.app.R.drawable.ic_notification)
             .setContentTitle(String.format(Locale.forLanguageTag("pt-BR"), "%s · R$ %.2f", offer.appName.ifBlank { "Oferta" }, offer.fare))
             .setContentText(details).setStyle(NotificationCompat.BigTextStyle().bigText(details))
-            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(offer == lastOffer)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         listOf("Embarque" to offer.pickupAddress, "Destino" to offer.destinationAddress).forEachIndexed { index, (label, address) ->
             if (address.isNotBlank()) {
@@ -46,6 +48,7 @@ object OfferNotifications {
                 notification.addAction(0, label, PendingIntent.getActivity(context, index + 1, map, flags))
             }
         }
+        lastOffer = offer
         manager.notify(1001, notification.build())
     }
 }

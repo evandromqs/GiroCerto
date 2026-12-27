@@ -118,6 +118,8 @@ class OfferOcrReader(
             if (!matches) continue
             val bounds = Rect().also { window.getBoundsInScreen(it) }
             if (bounds.isEmpty) continue
+            // The floating bubble of a driver app never holds an offer; reading it nonstop only heats the phone.
+            if (bounds.width() < service.resources.displayMetrics.widthPixels * MIN_OFFER_WIDTH) continue
             val masks = windows.filter { it.layer > window.layer &&
                 !(Build.VERSION.SDK_INT >= 34 && it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY)
             }.mapNotNull { above ->
@@ -149,7 +151,7 @@ class OfferOcrReader(
             return
         }
         val now = SystemClock.elapsedRealtime()
-        val wait = (500L - (now - lastAttempt)).coerceAtLeast(0L)
+        val wait = (MIN_INTERVAL_MILLIS - (now - lastAttempt)).coerceAtLeast(0L)
         if (busy || wait > 0) {
             if (remaining > 0 && retry == null) {
                 val retryTask = Runnable {
@@ -302,6 +304,12 @@ class OfferOcrReader(
             reportFailure("captura", error)
             finish()
         }
+    }
+
+    private companion object {
+        // Each attempt captures and recognizes a full window; more often than this heats the phone.
+        const val MIN_INTERVAL_MILLIS = 1_000L
+        const val MIN_OFFER_WIDTH = 0.4f
     }
 
     private fun Rect.region() = OcrRegion(left, top, right, bottom)

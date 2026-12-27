@@ -28,7 +28,7 @@ class ReleaseUiTest {
         compose.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
                 androidx.compose.ui.unit.Density(context.resources.displayMetrics.density, 1.5f)) {
-                GiroCertoTheme { androidx.compose.material3.Surface { SimpleSettingsScreen({}, {}, {}) } }
+                GiroCertoTheme { androidx.compose.material3.Surface { SimpleSettingsScreen({}, {}) } }
             }
         }
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {

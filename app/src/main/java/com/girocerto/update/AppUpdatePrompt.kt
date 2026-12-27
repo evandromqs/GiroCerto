@@ -36,7 +36,7 @@ internal fun AppUpdatePrompt() {
             Text(
                 "Giro Certo ${release.versionName}",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -93,7 +93,7 @@ internal fun AppUpdateSettings() {
             Text(
                 "Atualizações",
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

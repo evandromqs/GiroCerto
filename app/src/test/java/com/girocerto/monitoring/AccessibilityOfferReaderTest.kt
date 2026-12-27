@@ -249,7 +249,7 @@ class AccessibilityOfferReaderTest {
             "Rua Augusta, Consolação"
         )
 
-        val result = AccessibilityOfferReader.parse(inDriveScreenDump, "sinet.startup.indriver")
+        val result = AccessibilityOfferReader.parse(inDriveScreenDump, "sinet.startup.inDriver")
 
         assertTrue("A oferta da inDrive deve estar completa", result.isComplete)
         assertEquals("inDrive", result.appName)

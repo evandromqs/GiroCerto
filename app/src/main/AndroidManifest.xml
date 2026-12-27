@@ -4,6 +4,13 @@
 
     <!-- Only release metadata and APK downloads use the network. OCR remains local. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.concurrent" android:required="false" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -26,7 +33,7 @@
         <package android:name="com.didiglobal.food.driver" />
         <package android:name="br.com.ifood.driver.app" />
         <package android:name="br.com.ifood.driver" />
-        <package android:name="sinet.startup.indriver" />
+        <package android:name="sinet.startup.inDriver" />
         <package android:name="com.sankuai.meituan.dispatch.driver" />
         <package android:name="com.keeta.driver" />
         <package android:name="com.sankuai.sailor.courier" />
@@ -65,6 +72,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Câmera do copiloto. Tarefa própria: ao fechar, volta para o app de corrida que estava aberto. -->
+        <activity
+            android:name="com.girocerto.camera.DualCameraActivity"
+            android:label="Câmera"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.camera"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+
+        <service
+            android:name="com.girocerto.camera.VlogCameraService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
 
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">

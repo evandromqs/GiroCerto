@@ -138,17 +138,17 @@ fun HistoryScreen(
         // Barra Superior do Histórico
         Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.Start
         ) {
             AppText(
-                text = "Histórico de Análises",
+                text = "Ofertas avaliadas",
                 color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
             AppText(
-                text = "${rides.size} corridas salvas localmente",
+                text = if (rides.size == 1) "1 oferta guardada" else "${rides.size} ofertas guardadas",
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
@@ -165,7 +165,7 @@ fun HistoryScreen(
                         tint = MaterialTheme.colorScheme.error
                     )
                     Spacer(Modifier.width(6.dp))
-                    AppText("Limpar tudo", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    AppText("Apagar todas", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -214,10 +214,10 @@ fun HistoryScreen(
         }
         if (rides.isNotEmpty() && filteredRides.isEmpty()) {
             AppText(
-                "Nenhuma análise corresponde aos filtros.",
+                "Nenhuma oferta com esses filtros.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
         }
         if (rides.isEmpty()) {
@@ -241,8 +241,8 @@ fun HistoryScreen(
     // Modal de Confirmação para exclusão individual
     rideToDelete?.let { ride ->
         ConfirmationDialog(
-            title = "Excluir Corrida",
-            message = "Deseja remover esta análise de ${Formatters.formatCurrency(ride.offer.fare)} do seu histórico?",
+            title = "Apagar esta oferta?",
+            message = "A oferta de ${Formatters.formatCurrency(ride.offer.fare)} sai do histórico. Seus ganhos não mudam.",
             confirmText = "Excluir",
             onConfirm = {
                 scope.launch {
@@ -251,7 +251,7 @@ fun HistoryScreen(
                         return@launch
                     }
                     rideToDelete = null
-                    snackbarHostState.showSnackbar("Registro removido.")
+                    snackbarHostState.showSnackbar("Oferta apagada.")
                 }
             },
             onDismiss = { rideToDelete = null }
@@ -261,9 +261,9 @@ fun HistoryScreen(
     // Modal de Confirmação para limpar tudo
     if (showClearAllDialog) {
         ConfirmationDialog(
-            title = "Limpar Todo o Histórico",
-            message = "Tem certeza de que deseja apagar todas as análises salvas? Esta ação não pode ser desfeita.",
-            confirmText = "Limpar Tudo",
+            title = "Apagar todas as ofertas?",
+            message = "Não dá para desfazer. Seus ganhos não mudam.",
+            confirmText = "Apagar todas",
             onConfirm = {
                 scope.launch {
                     try { viewModel.clearHistory() } catch (error: java.io.IOException) {
@@ -271,7 +271,7 @@ fun HistoryScreen(
                         return@launch
                     }
                     showClearAllDialog = false
-                    snackbarHostState.showSnackbar("Histórico limpo com sucesso.")
+                    snackbarHostState.showSnackbar("Ofertas apagadas.")
                 }
             },
             onDismiss = { showClearAllDialog = false }
@@ -300,7 +300,7 @@ private fun HistoryItemCard(
                 AppText(
                     "Revise a mensagem",
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -308,7 +308,7 @@ private fun HistoryItemCard(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppText("Você escolherá o aplicativo e o destinatário e confirmará o envio. O Giro Certo não identifica o passageiro nem envia mensagens automaticamente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppText("Você escolhe o app, para quem enviar e confirma. O texto fica guardado para a próxima vez.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = passengerDraft,
                         onValueChange = { passengerDraft = it },
@@ -330,6 +330,7 @@ private fun HistoryItemCard(
                 TextButton(
                     enabled = passengerDraft.isNotBlank(),
                     onClick = {
+                        PassengerMessagePreferences(context).save(passengerDraft)
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"; putExtra(Intent.EXTRA_TEXT, passengerDraft.trim())
                         }, "Escolher aplicativo"))
@@ -445,7 +446,7 @@ private fun HistoryItemCard(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             AppText(
-                                text = "Motivo da Avaliação:",
+                                text = "Por que esta avaliação",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
@@ -457,18 +458,18 @@ private fun HistoryItemCard(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             AppText(
-                                text = "Composição Financeira:",
+                                text = "Como a conta foi feita",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             AppText(text = "• Combustível: ${Formatters.formatCurrency(ride.fuelCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            AppText(text = "• Custos Operacionais extras: ${Formatters.formatCurrency(ride.additionalOperationalCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            AppText(text = "• Outros custos por km: ${Formatters.formatCurrency(ride.additionalOperationalCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             if (ride.fixedCost > 0) {
                                 AppText(text = "• Custo fixo da corrida: ${Formatters.formatCurrency(ride.fixedCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
-                            AppText(text = "• Custo Total Estimado: ${Formatters.formatCurrency(ride.totalCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            AppText(text = "• Margem de Lucro: ${Formatters.formatPercent(ride.estimatedMarginPercent)}", color = if (ride.estimatedMarginPercent >= 0) GreenPositive else RedAlert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                            AppText(text = "• Custo total: ${Formatters.formatCurrency(ride.totalCost)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            AppText(text = "• Parte que sobra: ${Formatters.formatPercent(ride.estimatedMarginPercent)}", color = if (ride.estimatedMarginPercent >= 0) GreenPositive else RedAlert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -487,7 +488,7 @@ private fun HistoryItemCard(
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        AppText("Compartilhar mensagem ao passageiro", fontWeight = FontWeight.SemiBold)
+                        AppText("Enviar mensagem ao passageiro", fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(
                         onClick = {
@@ -554,7 +555,7 @@ private fun HistoryItemCard(
                             borderColor = MaterialTheme.colorScheme.outline,
                             borderWidth = AppSpacing.BorderAction,
                             shape = RoundedCornerShape(AppSpacing.CornerButton),
-                            text = "Abrir Janela Flutuante",
+                            text = "Ver aviso na tela",
                             leadingIcon = {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_open_app),
@@ -600,17 +601,17 @@ private fun EmptyHistoryView(onNavigateToCopilot: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppText(
-                text = "Nenhuma corrida salva ainda",
+                text = "Nenhuma oferta guardada",
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             AppText(
-                text = "Salve ofertas pela janela flutuante ou ative o salvamento automático nos ajustes do copiloto.",
+                text = "Salve uma oferta pelo aviso na tela ou ligue Guardar todas as ofertas em Copiloto > Mais opções.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
             Spacer(modifier = Modifier.height(16.dp))
             NeobrutalButton(
@@ -618,7 +619,7 @@ private fun EmptyHistoryView(onNavigateToCopilot: () -> Unit) {
                 backgroundColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(AppSpacing.CornerButton),
-                text = "Configurar copiloto",
+                text = "Abrir Copiloto",
                 leadingIcon = {
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(com.girocerto.app.R.drawable.ic_copilot),

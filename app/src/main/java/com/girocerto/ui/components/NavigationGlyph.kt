@@ -27,7 +27,7 @@ fun NavigationGlyph(
         Screen.PROFILE -> R.drawable.ic_profile
         Screen.SETTINGS -> R.drawable.ic_settings
         Screen.COPILOT -> R.drawable.ic_copilot
-        Screen.ADVANCED -> R.drawable.ic_advanced
+        Screen.HELP -> R.drawable.ic_help
     }
     val defaultTint = if (selected) PrimaryBlue else TextSecondary
     Icon(

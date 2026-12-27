@@ -69,9 +69,9 @@ fun ShiftDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppText(
-                        text = if (!isActive) "Registrar Ponto • Início" else "Registrar Ponto • Encerramento",
+                        text = if (!isActive) "Iniciar turno" else "Encerrar turno",
                         modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -80,7 +80,7 @@ fun ShiftDialog(
 
                 if (!isActive) {
                     AppText(
-                        text = "Inicie seu turno para acompanhar o tempo de trabalho e os quilômetros reais do odômetro.",
+                        text = "O Giro Certo conta suas horas. Se você informar o km do painel, conta também a distância.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -113,8 +113,8 @@ fun ShiftDialog(
                 OutlinedTextField(
                     value = kmInput,
                     onValueChange = { kmInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                    label = { AppText(if (!isActive) "Km inicial do veículo (opcional)" else "Km final do odômetro") },
-                    placeholder = { AppText("Ex: 45200") },
+                    label = { AppText(if (!isActive) "Km no painel agora (opcional)" else "Km no painel agora") },
+                    placeholder = { AppText("Ex.: 45.200") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -148,7 +148,7 @@ fun ShiftDialog(
                     }
 
                     NeobrutalButton(
-                        text = if (!isActive) "Iniciar Turno" else "Encerrar Turno",
+                        text = if (!isActive) "Iniciar turno" else "Encerrar turno",
                         modifier = Modifier.weight(1.5f),
                         backgroundColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -158,7 +158,7 @@ fun ShiftDialog(
                         enabled = !saving,
                         onClick = {
                             val time = ShiftRecord.normalizeTime(timeInput)
-                            val kmValue = kmInput.replace(',', '.').toDoubleOrNull()
+                            val kmValue = com.girocerto.ui.goals.inputNumber(kmInput)
                             val today = workRepository.days.value.firstOrNull { it.date == LocalDate.now() }
                             val active = currentShift?.takeIf { it.isActive }
                             if (time == null) {

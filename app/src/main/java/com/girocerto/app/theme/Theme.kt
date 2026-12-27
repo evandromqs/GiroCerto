@@ -9,68 +9,40 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// ============================================================================
-// Dark scheme: deep cockpit navy surfaces, Royal Blue structure, Neon Lime action.
-// ============================================================================
-private val DarkScheme = darkColorScheme(
-    primary = BrandNeonLime,
-    onPrimary = Color(0xFF05102E),
-    primaryContainer = Color(0xFF132247),
-    onPrimaryContainer = BrandNeonLime,
-    secondary = BrandRoyalBlue,
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF162345),
-    onSecondaryContainer = Color(0xFFE8EDF9),
-    tertiary = BrandNeonLimeDark,
-    onTertiary = Color(0xFF05102E),
-    tertiaryContainer = Color(0xFF132247),
-    onTertiaryContainer = BrandNeonLime,
-    background = DarkColors.background,
-    onBackground = DarkColors.text,
-    surface = DarkColors.surface,
-    onSurface = DarkColors.text,
-    surfaceVariant = DarkColors.surfaceVariant,
-    onSurfaceVariant = DarkColors.textMuted,
-    outline = DarkColors.outline,
-    outlineVariant = Color(0xFF172648),
-    error = DarkColors.negative,
-    onError = Color(0xFF3A0710),
-    errorContainer = Color(0xFF5A1520),
-    onErrorContainer = Color(0xFFFFD9DE),
-    surfaceContainer = CockpitDarkSurface,
-    surfaceContainerHigh = Color(0xFF162345)
+private val LightScheme = lightColorScheme(
+    primary = LightColors.accent, onPrimary = LightColors.onAccent,
+    primaryContainer = Color(0xFFD5E7EF), onPrimaryContainer = LightColors.text,
+    secondary = LightColors.accent, onSecondary = LightColors.onAccent,
+    secondaryContainer = Color(0xFFD5E7EF), onSecondaryContainer = LightColors.text,
+    tertiary = LightColors.accent, onTertiary = LightColors.onAccent,
+    tertiaryContainer = Color(0xFFD5E7EF), onTertiaryContainer = LightColors.text,
+    background = LightColors.background, onBackground = LightColors.text,
+    surface = LightColors.surface, onSurface = LightColors.text,
+    surfaceVariant = LightColors.surfaceVariant, onSurfaceVariant = LightColors.textMuted,
+    outline = LightColors.outline, outlineVariant = LightColors.surfaceVariant,
+    error = LightColors.negative, onError = LightColors.onStatus,
+    errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
+    surfaceContainerLowest = LightColors.surface, surfaceContainerLow = LightColors.surface,
+    surfaceContainer = LightColors.surface, surfaceContainerHigh = LightColors.surface,
+    surfaceContainerHighest = LightColors.surfaceVariant
 )
 
-// ============================================================================
-// Light scheme: clean bright canvas, Royal Blue primary, Neon Lime highlights.
-// ============================================================================
-private val LightScheme = lightColorScheme(
-    primary = BrandRoyalBlue,
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE8EDF9),
-    onPrimaryContainer = BrandRoyalBlue,
-    secondary = BrandRoyalBlue,
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE8EDF9),
-    onSecondaryContainer = Color(0xFF05102E),
-    tertiary = BrandNeonLimeDark,
-    onTertiary = Color(0xFF05102E),
-    tertiaryContainer = Color(0xFFF1FED1),
-    onTertiaryContainer = Color(0xFF05102E),
-    background = LightColors.background,
-    onBackground = LightColors.text,
-    surface = LightColors.surface,
-    onSurface = LightColors.text,
-    surfaceVariant = LightColors.surfaceVariant,
-    onSurfaceVariant = LightColors.textMuted,
-    outline = LightColors.outline,
-    outlineVariant = Color(0xFFE2EAF8),
-    error = LightColors.negative,
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFBE7EA),
-    onErrorContainer = Color(0xFF4A0A13),
-    surfaceContainer = CockpitLightSurface,
-    surfaceContainerHigh = Color(0xFFF0F4FC)
+private val DarkScheme = darkColorScheme(
+    primary = DarkColors.accent, onPrimary = DarkColors.onAccent,
+    primaryContainer = Color(0xFF123F54), onPrimaryContainer = DarkColors.text,
+    secondary = DarkColors.accent, onSecondary = DarkColors.onAccent,
+    secondaryContainer = Color(0xFF123F54), onSecondaryContainer = DarkColors.text,
+    tertiary = DarkColors.accent, onTertiary = DarkColors.onAccent,
+    tertiaryContainer = Color(0xFF123F54), onTertiaryContainer = DarkColors.text,
+    background = DarkColors.background, onBackground = DarkColors.text,
+    surface = DarkColors.surface, onSurface = DarkColors.text,
+    surfaceVariant = DarkColors.surfaceVariant, onSurfaceVariant = DarkColors.textMuted,
+    outline = DarkColors.outline, outlineVariant = DarkColors.surfaceVariant,
+    error = DarkColors.negative, onError = DarkColors.onStatus,
+    errorContainer = Color(0xFF5C1A16), onErrorContainer = Color(0xFFFFDAD6),
+    surfaceContainerLowest = DarkColors.surface, surfaceContainerLow = DarkColors.surface,
+    surfaceContainer = DarkColors.surface, surfaceContainerHigh = DarkColors.surface,
+    surfaceContainerHighest = DarkColors.surfaceVariant
 )
 
 @Composable

@@ -48,11 +48,15 @@ class LedgerViewModel(
     } }
     fun draft(date: LocalDate): List<String>? = if (draftRevision == repository.restoreRevision.value) drafts[date.toString()] else null
     fun cacheDraft(date: LocalDate, fields: List<String>) {
-        if (fields == drafts[date.toString()]) return
-        drafts[date.toString()] = fields.toList()
+        val key = date.toString()
+        val untouched = fields.all { it == DayFields.UNCHANGED }
+        if (if (untouched) key !in drafts else fields == drafts[key]) return
+        if (untouched) drafts.remove(key) else drafts[key] = fields.toList()
         val revision = repository.restoreRevision.value
         viewModelScope.launch { draftMutex.withLock {
-            if (revision == repository.restoreRevision.value) draftStore.save(revision, date, fields)
+            if (revision == repository.restoreRevision.value) {
+                if (untouched) draftStore.remove(date) else draftStore.save(revision, date, fields)
+            }
         } }
     }
     fun acknowledgeDelete() { _operation.value = _operation.value.copy(deleted = false) }
@@ -67,9 +71,9 @@ class LedgerViewModel(
             try {
                 action()
                 _operation.value = LedgerOperation(date = date, deleted = deleting,
-                    message = if (deleting) "Fechamento excluído." else "Dia salvo. Seus ganhos não foram duplicados.")
+                    message = if (deleting) "Dia excluído." else "Dia salvo.")
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { _operation.value = LedgerOperation(date = date, message = "Não foi possível salvar. Confira os avisos de recuperação e tente novamente.") }
+            catch (_: Exception) { _operation.value = LedgerOperation(date = date, message = "Não foi possível salvar. Tente de novo.") }
         }
     }
 

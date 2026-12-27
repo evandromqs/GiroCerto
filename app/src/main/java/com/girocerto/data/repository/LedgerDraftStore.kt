@@ -20,7 +20,7 @@ class LedgerDraftStore(context: Context) {
                 val array = JSONArray(value as String)
                 // Drafts written before a platform was added are shorter.
                 require(array.length() in MIN_FIELD_COUNT..FIELD_COUNT && (array.length() - 2) % 3 == 0)
-                key to (0 until array.length()).map { array.getString(it).take(MAX_FIELD_LENGTH) }
+                key to (0 until array.length()).map { array.getString(it).take(MAX_FIELD_LENGTH).let(::fromOldFormat) }
             }.getOrNull()
         }.toMap()
     }
@@ -29,6 +29,14 @@ class LedgerDraftStore(context: Context) {
         check(fields.size == FIELD_COUNT)
         check(prefs.edit().putLong("revision", revision).putString(date.toString(), JSONArray(fields).toString()).commit())
     }
+
+    suspend fun remove(date: LocalDate) = withContext(Dispatchers.IO) {
+        check(prefs.edit().remove(date.toString()).commit())
+    }
+
+    /** Older versions stored decimals with a dot ("12.345"), which now reads as thousands. */
+    private fun fromOldFormat(field: String) =
+        if (',' in field || field.count { it == '.' } != 1) field else field.replace('.', ',')
 
     suspend fun clear(revision: Long) = withContext(Dispatchers.IO) {
         check(prefs.edit().clear().putLong("revision", revision).commit())

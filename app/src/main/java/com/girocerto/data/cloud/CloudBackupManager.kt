@@ -50,6 +50,12 @@ class CloudBackupManager(
     }
 
     suspend fun upload(): Result<Unit> = withContext(Dispatchers.IO) {
+        // Guest test data stays on the device.
+        val session = appContext.getSharedPreferences("auth_session_v1", Context.MODE_PRIVATE)
+        if (session.getString("id", null) == com.girocerto.auth.AuthManager.GUEST_ID) {
+            _status.value = "Modo convidado: sem backup em nuvem"
+            return@withContext Result.success(Unit)
+        }
         runCatching {
             val (id, secret) = ensureCredentials()
             val payload = JSONObject()

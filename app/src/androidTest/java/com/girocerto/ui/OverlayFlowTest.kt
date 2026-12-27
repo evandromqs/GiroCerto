@@ -27,6 +27,9 @@ class OverlayFlowTest {
     }
     private val automation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
 
+    // Closed offers are remembered by the whole process, so one test would hide the offers of the next.
+    @org.junit.Before fun forgetClosedOffers() = com.girocerto.overlay.RideOverlayService.rejectedOffers.clear()
+
     @Test fun bubbleCanBeDraggedToTrashAndRestored() {
         val pkg = compose.activity.packageName
         android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("appops set $pkg SYSTEM_ALERT_WINDOW allow")).use { it.readBytes() }
@@ -77,9 +80,10 @@ class OverlayFlowTest {
                 val prefs = CopilotPreferences(compose.activity); prefs.write(prefs.read().copy(enabled = true))
                 OverlayController.stopFloatingBubble(compose.activity)
                 OverlayController.restore(compose.activity)
+                com.girocerto.overlay.RideOverlayService.rejectedOffers.clear()
                 assertTrue(OverlayController.showOverlay(compose.activity, analysis))
             }
-            val minimize = awaitBounds("Recolher painel")
+            val minimize = awaitBounds("Fechar análise")
             assertTopMetrics()
             SystemClock.sleep(300)
             val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
@@ -94,9 +98,13 @@ class OverlayFlowTest {
             val density = compose.activity.resources.displayMetrics.density
             val expectedBubblePx = com.girocerto.app.theme.FloatingIconSize.MEDIUM.dp * density
             assertEquals(expectedBubblePx.toDouble(), docked.width().toDouble(), 2.0)
+            // The same trip read again, with a detail that changed, must stay closed.
+            compose.runOnIdle {
+                OverlayController.showOverlay(compose.activity, analysis.copy(offer = analysis.offer.copy(destinationAddress = "Centro")))
+            }
+            SystemClock.sleep(500)
+            assertNull(boundsFor("Análise da oferta"))
             tap(docked)
-            awaitBounds("Recolher painel")
-            assertTopMetrics()
             tap(awaitBounds("Recolher painel"))
             val returned = awaitBounds("Giro Certo. Toque para abrir; arraste até a lixeira para ocultar.")
             assertEquals(docked, returned)
@@ -124,7 +132,7 @@ class OverlayFlowTest {
         awaitBounds("Abrir 99")
         awaitBounds("Abrir iFood")
         val panel = awaitBounds("Análise da oferta")
-        assertTrue(panel.height() <= compose.activity.resources.displayMetrics.heightPixels * .50 + 2)
+        assertTrue(panel.height() <= compose.activity.resources.displayMetrics.heightPixels * .40 + 2)
         // Unknown package handling must not depend on which driver apps happen to
         // be installed on the physical test device.
         compose.runOnIdle {
@@ -144,7 +152,7 @@ class OverlayFlowTest {
             )
         }
         tap(awaitBounds("Abrir App inexistente"))
-        awaitBounds("Recolher painel")
+        awaitBounds("Fechar análise")
         val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
         if (dir != null) java.io.File(dir, "offer-three-platforms.png").outputStream().use {
             automation.takeScreenshot()?.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
@@ -189,7 +197,7 @@ class OverlayFlowTest {
             val density = compose.activity.resources.displayMetrics.density
             assertEquals(screen.width / 2.0, panel.exactCenterX().toDouble(), 16.0 * density)
             assertTrue("Panel must stay at the top", panel.top < screen.height * .15)
-            assertTrue("Panel must occupy at most 50% of the screen", panel.height() <= screen.height * .50 + 2)
+            assertTrue("Panel must occupy at most 50% of the screen", panel.height() <= screen.height * .40 + 2)
         } finally { screen.recycle() }
         val km = awaitBounds("Ganho por quilômetro")
         val hour = awaitBounds("Rendimento por hora")

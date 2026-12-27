@@ -69,6 +69,7 @@ object OverlayController {
         _isHidden.value = false
         syncCopilot(context)
     }
+    fun moveToRestingCorner() { boundService?.moveToRestingCorner() }
     fun refreshAppearance() { boundService?.refreshAppearance() }
 
     fun syncCopilot(context: Context) {
